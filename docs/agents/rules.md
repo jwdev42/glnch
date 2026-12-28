@@ -4,6 +4,10 @@
 - This is a C project, agents will not write any other language.
 	+ Exceptions are build system stuff and test setup code.
 
+## Initialization
+
+Every agent must check the locale for all used development tools on every run. Localization settings can change from run to run. Agents that read compiler messages and messages from other development tools or debuggers must find out in advance which language to expect and adapt dynamically.
+
 ## Metadata
 
 Start each file with a small SPDX comment that contains the project's name, author and license.
