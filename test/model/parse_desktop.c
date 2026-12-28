@@ -165,6 +165,9 @@ static void picks_the_best_translation(void **state)
 	check_name(directory, "Name[sr]=1\nName[sr@Latn]=2\n", "2");
 	check_name(directory, "Name[sr]=1\nName[de]=5\n", "1");
 	check_name(directory, "Name[de]=5\n", "plain");
+	/* The C locale has no translations at all. */
+	g_setenv("LANGUAGE", "C", TRUE);
+	check_name(directory, "Name[de]=5\n", "plain");
 	g_setenv("LANGUAGE", "de", TRUE);
 }
 

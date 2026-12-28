@@ -50,23 +50,37 @@ typedef struct {
 	char *domain;   /* gettext domain of the application, or NULL */
 } Translator;
 
+/* Whether `name` is like "sr_YU" and `previous` like "sr@Latn", with the same language. */
+static bool belongs_before(const char *name, const char *previous)
+{
+	size_t length = strcspn(previous, "_@");
+
+	return previous[length] == '@' && strncmp(name, previous, length) == 0 && name[length] == '_' &&
+		strchr(name, '@') == NULL;
+}
+
 /* The user's locales in the order that the Desktop Entry Specification demands:
  * "sr_YU" before "sr@Latn". GLib has it the other way round. */
 static char **list_locales(void)
 {
-	g_autoptr(GPtrArray) locales = g_ptr_array_new_null_terminated(0, g_free, TRUE);
+	const char *const *names = g_get_language_names();
+	/* Stays empty in the C locale. */
+	char **locales = g_new0(char *, g_strv_length((char **)names) + 1);
+	size_t n = 0;
 
-	for (const char *const *p = g_get_language_names(); *p != NULL; p++) {
+	for (const char *const *p = names; *p != NULL; p++) {
 		/* Keys never include an encoding, and the plain key stands for "C". */
 		if (strchr(*p, '.') != NULL || g_str_equal(*p, "C"))
 			continue;
-		const char *previous = locales->len > 0 ? g_ptr_array_index(locales, locales->len - 1) : "";
-		const char *modifier = strchr(previous, '@');
-		bool swap = modifier != NULL && strchr(previous, '_') == NULL && strchr(*p, '@') == NULL &&
-			(*p)[modifier - previous] == '_' && strncmp(previous, *p, (size_t)(modifier - previous)) == 0;
-		g_ptr_array_insert(locales, swap ? (gint)locales->len - 1 : -1, g_strdup(*p));
+		locales[n] = g_strdup(*p);
+		if (n > 0 && belongs_before(locales[n], locales[n - 1])) {
+			char *previous = locales[n - 1];
+			locales[n - 1] = locales[n];
+			locales[n] = previous;
+		}
+		n++;
 	}
-	return (char **)g_ptr_array_steal(locales, NULL);
+	return locales;
 }
 
 /* Some vendors keep translations in the catalogue of the application instead of
