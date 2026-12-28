@@ -15,7 +15,10 @@
 
 ## Paths for desktop files
 
-- Global native: `/usr/share/applications/`
-- User native: `~/.local/share/applications/`
-- Global flatpak: `/var/lib/flatpak/exports/share/applications/`
-- User flatpak: `~/.local/share/flatpak/exports/share/applications/`
+### Global discovery
+
+Use the directories from env var `$XDG_DATA_DIRS`, precedence left to right. Show an error if the var is empty or misconfigured.
+
+### Local discovery
+
+Try `$XDG_DATA_HOME/applications/`, fallback to `~/.local/share/applications/` if `$XDG_DATA_HOME` is not set.
