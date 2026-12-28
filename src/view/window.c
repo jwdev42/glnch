@@ -28,6 +28,8 @@ struct _LauncherWindow {
 	GtkWidget *stack;
 	GtkWidget *status_label;
 	GtkWidget *grid;
+
+	bool loading; /* the last state shown was APP_LIST_LOADING */
 };
 
 G_DEFINE_FINAL_TYPE(LauncherWindow, launcher_window, GTK_TYPE_APPLICATION_WINDOW)
@@ -83,8 +85,21 @@ static void on_search_activated(LauncherWindow *self)
 	launch_position(self, gtk_single_selection_get_selected(self->selection));
 }
 
-static void select_first(LauncherWindow *self)
+static void select_none(LauncherWindow *self)
 {
+	gtk_single_selection_set_selected(self->selection, GTK_INVALID_LIST_POSITION);
+	if (g_list_model_get_n_items(G_LIST_MODEL(self->selection)) > 0)
+		gtk_grid_view_scroll_to(GTK_GRID_VIEW(self->grid), 0, GTK_LIST_SCROLL_NONE, NULL);
+}
+
+/* While searching, the best match is selected, so that Enter launches it. Without
+ * a query no application is better than another, so none is selected. */
+static void select_best_match(LauncherWindow *self)
+{
+	if (*gtk_editable_get_text(GTK_EDITABLE(self->search)) == '\0') {
+		select_none(self);
+		return;
+	}
 	if (g_list_model_get_n_items(G_LIST_MODEL(self->selection)) > 0)
 		gtk_grid_view_scroll_to(GTK_GRID_VIEW(self->grid), 0, GTK_LIST_SCROLL_SELECT, NULL);
 }
@@ -98,7 +113,7 @@ static void on_search_changed(LauncherWindow *self)
 		gtk_editable_set_position(GTK_EDITABLE(self->search), -1);
 	}
 	app_list_set_query(self->apps, gtk_editable_get_text(GTK_EDITABLE(self->search)));
-	select_first(self);
+	select_best_match(self);
 }
 
 static gboolean on_search_key(LauncherWindow *self, guint key, guint code, GdkModifierType modifiers)
@@ -109,7 +124,9 @@ static gboolean on_search_key(LauncherWindow *self, guint key, guint code, GdkMo
 	if (key != GDK_KEY_Down && key != GDK_KEY_KP_Down)
 		return GDK_EVENT_PROPAGATE;
 	guint position = gtk_single_selection_get_selected(self->selection);
-	if (position != GTK_INVALID_LIST_POSITION) {
+	if (position == GTK_INVALID_LIST_POSITION)
+		position = 0;
+	if (position < g_list_model_get_n_items(G_LIST_MODEL(self->selection))) {
 		/* This picks the item to focus, but the keyboard focus stays here. */
 		gtk_grid_view_scroll_to(GTK_GRID_VIEW(self->grid), position,
 		                        GTK_LIST_SCROLL_FOCUS | GTK_LIST_SCROLL_SELECT, NULL);
@@ -129,32 +146,10 @@ static gboolean on_window_key(LauncherWindow *self, guint key, guint code, GdkMo
 	return GDK_EVENT_STOP;
 }
 
-static void on_tile_clicked(GtkGestureClick *gesture, gint n_press, gdouble x, gdouble y,
-                            gpointer user_data)
-{
-	GtkListItem *cell = user_data;
-	GtkWidget *tile = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
-	GtkRoot *root = gtk_widget_get_root(tile);
-	AppItem *item = gtk_list_item_get_item(cell);
-
-	if (n_press == 1 && item != NULL && LAUNCHER_IS_WINDOW(root) && gtk_widget_contains(tile, x, y))
-		launch_item(LAUNCHER_WINDOW(root), item);
-}
-
-/*
- * The grid's own single-click mode also selects whatever is below the pointer.
- * A resting pointer could then change what Enter launches, so clicks are
- * handled per tile instead.
- */
 static void setup_cell(GtkSignalListItemFactory *factory, GtkListItem *cell)
 {
 	(void)factory;
-	GtkWidget *tile = app_tile_new();
-	GtkGesture *click = gtk_gesture_click_new();
-
-	g_signal_connect(click, "released", G_CALLBACK(on_tile_clicked), cell);
-	gtk_widget_add_controller(tile, GTK_EVENT_CONTROLLER(click));
-	gtk_list_item_set_child(cell, tile);
+	gtk_list_item_set_child(cell, app_tile_new());
 }
 
 static void bind_cell(GtkSignalListItemFactory *factory, GtkListItem *cell)
@@ -174,7 +169,9 @@ static void bind_cell(GtkSignalListItemFactory *factory, GtkListItem *cell)
 static void show_state(LauncherWindow *self)
 {
 	const char *text = "";
+	bool was_loading = self->loading;
 
+	self->loading = app_list_get_state(self->apps) == APP_LIST_LOADING;
 	switch (app_list_get_state(self->apps)) {
 	case APP_LIST_LOADING:
 		text = "Looking for applications…";
@@ -187,6 +184,9 @@ static void show_state(LauncherWindow *self)
 		break;
 	case APP_LIST_READY:
 		gtk_stack_set_visible_child_name(GTK_STACK(self->stack), page_grid);
+		/* The user may have typed before there was anything to select. */
+		if (was_loading)
+			select_best_match(self);
 		return;
 	}
 	gtk_label_set_text(GTK_LABEL(self->status_label), text);
@@ -253,7 +253,9 @@ static GtkWidget *create_grid(LauncherWindow *self)
 	g_signal_connect(factory, "setup", G_CALLBACK(setup_cell), NULL);
 	g_signal_connect(factory, "bind", G_CALLBACK(bind_cell), NULL);
 
-	self->selection = gtk_single_selection_new(g_object_ref(app_list_get_items(self->apps)));
+	/* By default, one item would always be selected. */
+	self->selection = g_object_new(GTK_TYPE_SINGLE_SELECTION, "autoselect", FALSE, "can-unselect", TRUE,
+	                               "model", app_list_get_items(self->apps), NULL);
 	self->grid = gtk_grid_view_new(GTK_SELECTION_MODEL(g_object_ref(self->selection)), factory);
 	gtk_grid_view_set_min_columns(GTK_GRID_VIEW(self->grid), 2);
 	gtk_grid_view_set_max_columns(GTK_GRID_VIEW(self->grid), 12);
@@ -329,6 +331,8 @@ GtkWidget *launcher_window_new(GtkApplication *application, AppList *apps)
 
 	g_signal_connect_object(apps, "notify::state", G_CALLBACK(show_state), self, G_CONNECT_SWAPPED);
 	g_signal_connect_object(apps, "notify::error", G_CALLBACK(show_error), self, G_CONNECT_SWAPPED);
+	g_signal_connect_object(apps, "notify::selected-categories", G_CALLBACK(select_none), self,
+	                        G_CONNECT_SWAPPED);
 	g_signal_connect_object(apps, "launch-finished", G_CALLBACK(on_launch_finished), self,
 	                        G_CONNECT_SWAPPED);
 	show_state(self);

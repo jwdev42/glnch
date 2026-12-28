@@ -35,16 +35,21 @@ Example key binding for sway:
 
 | Key | Action |
 | --- | --- |
-| any text | search; every word has to match |
-| Enter | launch the selected application |
+| any text | search and select the best match; every word has to match |
+| click on an application | select it |
+| double click, or Enter | launch the selected application |
 | Down | move from the search field into the grid |
 | arrow keys | move within the grid |
 | Tab | move between search, categories and grid |
-| Space | toggle the focused category |
+| click, Space or Enter on a category | show only this category |
+| the same with Shift | add the category to the selection, or remove it |
 | Escape | close |
 
-"Any" shows applications in at least one of the selected categories, "All" only
-those in every one of them.
+The category "All" shows all applications and is selected at the start. It cannot be
+combined with others.
+
+If several categories are selected, "Any" shows the applications in at least one of
+them, "Every" only those in each of them.
 
 | Option | Meaning |
 | --- | --- |

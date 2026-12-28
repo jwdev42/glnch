@@ -18,9 +18,9 @@ typedef enum {
 /*
  * The searchable list of applications.
  *
- * Emits "notify" for its read-only properties "state", "error" and
- * "available-categories", and "launch-finished" with a gboolean success flag
- * for each launch.
+ * Emits "notify" for its read-only properties "state", "error",
+ * "available-categories" and "selected-categories", and "launch-finished" with
+ * a gboolean success flag for each launch.
  */
 #define APP_TYPE_LIST (app_list_get_type())
 G_DECLARE_FINAL_TYPE(AppList, app_list, APP, LIST, GObject)
@@ -39,10 +39,18 @@ AppListState app_list_get_state(AppList *self);
 const char *app_list_get_error(AppList *self);
 /* Every main category that at least one application belongs to. */
 CategoryMask app_list_get_available_categories(AppList *self);
+/* The categories to filter by. Empty, the default, means all applications. */
+CategoryMask app_list_get_categories(AppList *self);
 
 void app_list_set_query(AppList *self, const char *query);
 /* An empty mask turns the category filter off. */
 void app_list_set_categories(AppList *self, CategoryMask categories);
+/*
+ * React to the user picking a category: select only that one or, if `combine` is
+ * set, add it to or remove it from the selection. An empty mask stands for "all
+ * applications", which cannot be combined with anything, so that is ignored.
+ */
+void app_list_pick_category(AppList *self, CategoryMask category, bool combine);
 /* Whether items need all selected categories (intersection) or any (union). */
 void app_list_set_match_all(AppList *self, bool match_all);
 

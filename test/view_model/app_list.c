@@ -84,6 +84,52 @@ static void filters_by_category(void **state)
 	assert_int_equal(app_list_get_state(apps), APP_LIST_READY);
 }
 
+static void count_notification(uint32_t *count)
+{
+	(*count)++;
+}
+
+static void picks_categories(void **state)
+{
+	AppList *apps = *state;
+	const CategoryMask game = mask("Game", NULL);
+	const CategoryMask network = mask("Network", NULL);
+	uint32_t n_changes = 0;
+
+	g_signal_connect_swapped(apps, "notify::selected-categories", G_CALLBACK(count_notification),
+	                         &n_changes);
+
+	/* All applications by default; combining with "all" does nothing. */
+	assert_int_equal(app_list_get_categories(apps), 0);
+	app_list_pick_category(apps, 0, true);
+	assert_int_equal(app_list_get_categories(apps), 0);
+	assert_int_equal(n_changes, 0);
+
+	/* A plain pick replaces the selection, and repeating it changes nothing. */
+	app_list_pick_category(apps, game, false);
+	app_list_pick_category(apps, network, false);
+	app_list_pick_category(apps, network, false);
+	assert_int_equal(app_list_get_categories(apps), network);
+	assert_int_equal(n_changes, 2);
+
+	app_list_pick_category(apps, game, true);
+	assert_int_equal(app_list_get_categories(apps), game | network);
+	check_items(apps, "Browser Chess Mines");
+	app_list_pick_category(apps, 0, true);
+	assert_int_equal(app_list_get_categories(apps), game | network);
+	app_list_pick_category(apps, game, false);
+	assert_int_equal(app_list_get_categories(apps), game);
+
+	/* Removing the last one leads back to all applications. */
+	app_list_pick_category(apps, game, true);
+	assert_int_equal(app_list_get_categories(apps), 0);
+	app_list_pick_category(apps, game, true);
+	app_list_pick_category(apps, network, true);
+	app_list_pick_category(apps, 0, false);
+	assert_int_equal(app_list_get_categories(apps), 0);
+	assert_int_equal(g_list_model_get_n_items(app_list_get_items(apps)), 5);
+}
+
 static void searches(void **state)
 {
 	AppList *apps = *state;
@@ -160,6 +206,7 @@ int main(void)
 {
 	const struct CMUnitTest tests[] = {
 		cmocka_unit_test_setup_teardown(filters_by_category, set_up, tear_down),
+		cmocka_unit_test_setup_teardown(picks_categories, set_up, tear_down),
 		cmocka_unit_test_setup_teardown(searches, set_up, tear_down),
 		cmocka_unit_test_setup_teardown(combines_search_and_category, set_up, tear_down),
 		cmocka_unit_test(reports_states),

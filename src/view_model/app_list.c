@@ -37,7 +37,7 @@ struct _AppList {
 	char *error;
 };
 
-enum { PROP_0, PROP_STATE, PROP_ERROR, PROP_AVAILABLE_CATEGORIES, N_PROPS };
+enum { PROP_0, PROP_STATE, PROP_ERROR, PROP_AVAILABLE_CATEGORIES, PROP_SELECTED_CATEGORIES, N_PROPS };
 static GParamSpec *properties[N_PROPS];
 
 enum { SIGNAL_LAUNCH_FINISHED, N_SIGNALS };
@@ -58,6 +58,9 @@ static void app_list_get_property(GObject *object, guint id, GValue *value, GPar
 		break;
 	case PROP_AVAILABLE_CATEGORIES:
 		g_value_set_uint(value, self->available_categories);
+		break;
+	case PROP_SELECTED_CATEGORIES:
+		g_value_set_uint(value, self->selected_categories);
 		break;
 	default:
 		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, id, pspec);
@@ -90,6 +93,8 @@ static void app_list_class_init(AppListClass *klass)
 	properties[PROP_ERROR] = g_param_spec_string("error", NULL, NULL, NULL, flags);
 	properties[PROP_AVAILABLE_CATEGORIES] =
 		g_param_spec_uint("available-categories", NULL, NULL, 0, G_MAXUINT32, 0, flags);
+	properties[PROP_SELECTED_CATEGORIES] =
+		g_param_spec_uint("selected-categories", NULL, NULL, 0, G_MAXUINT32, 0, flags);
 	g_object_class_install_properties(object_class, N_PROPS, properties);
 
 	signals[SIGNAL_LAUNCH_FINISHED] = g_signal_new("launch-finished", APP_TYPE_LIST, G_SIGNAL_RUN_LAST, 0,
@@ -223,6 +228,11 @@ CategoryMask app_list_get_available_categories(AppList *self)
 	return self->available_categories;
 }
 
+CategoryMask app_list_get_categories(AppList *self)
+{
+	return self->selected_categories;
+}
+
 static char **split_query(const char *query)
 {
 	g_autoptr(GStrvBuilder) builder = g_strv_builder_new();
@@ -265,6 +275,15 @@ void app_list_set_categories(AppList *self, CategoryMask categories)
 	self->selected_categories = categories;
 	gtk_filter_changed(self->filter, GTK_FILTER_CHANGE_DIFFERENT);
 	update_state(self);
+	g_object_notify_by_pspec(G_OBJECT(self), properties[PROP_SELECTED_CATEGORIES]);
+}
+
+void app_list_pick_category(AppList *self, CategoryMask category, bool combine)
+{
+	g_return_if_fail(APP_IS_LIST(self));
+
+	/* Combining with an empty mask leaves the selection as it is. */
+	app_list_set_categories(self, combine ? self->selected_categories ^ category : category);
 }
 
 void app_list_set_match_all(AppList *self, bool match_all)
