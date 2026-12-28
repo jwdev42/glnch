@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glnch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 12:46+0100\n"
+"POT-Creation-Date: 2026-12-28 13:37+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,37 +17,41 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/application.c:29
+#: src/application.c:30
 msgid "Append log messages to FILE instead of stderr"
 msgstr ""
 
-#: src/application.c:30
+#: src/application.c:31
 msgid "FILE"
 msgstr ""
 
-#: src/application.c:32
+#: src/application.c:33
 msgid ""
 "Least severe level to log: error, critical, warning, message (default), "
 "info, debug"
 msgstr ""
 
-#: src/application.c:32
+#: src/application.c:33
 msgid "LEVEL"
 msgstr ""
 
-#: src/application.c:34
+#: src/application.c:35
 msgid "Columns of the grid, 1 to 32 (default: 4)"
 msgstr ""
 
-#: src/application.c:34 src/application.c:35
+#: src/application.c:35 src/application.c:36
 msgid "N"
 msgstr ""
 
-#: src/application.c:35
+#: src/application.c:36
 msgid "Visible rows of the grid, 1 to 32 (default: 4)"
 msgstr ""
 
-#: src/application.c:69
+#: src/application.c:37
+msgid "Ignore XDG menus, just scan desktop files"
+msgstr ""
+
+#: src/application.c:72
 #, c-format
 msgid "glnch: unknown log level \"%s\"\n"
 msgstr ""

@@ -28,8 +28,9 @@ G_DECLARE_FINAL_TYPE(AppList, app_list, APP, LIST, GObject)
 
 AppList *app_list_new(void);
 
-/* Find the installed applications and their menus in the background. */
-void app_list_load(AppList *self);
+/* Find the installed applications and their menus in the background, see
+ * catalog_load_async() for `simple`. */
+void app_list_load(AppList *self, bool simple);
 /* Replace the content with arrays of DesktopEntry and AppMenu, which are not
  * kept. This selects all applications again. */
 void app_list_set_content(AppList *self, const GPtrArray *entries, const GPtrArray *menus);

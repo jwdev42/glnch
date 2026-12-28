@@ -28,6 +28,7 @@ Try `$XDG_DATA_HOME/applications/`, fallback to `~/.local/share/applications/` i
 - The sidebar shows the XDG menus as an indented tree.
 - With a main menu file, applications that it does not place in any menu are hidden, also under "All" and in the search.
 - Without one, there is a *virtual* menu with one submenu per main category, and "All" shows every application.
+- The command line option `--simple` ignores all menu files, including drop-ins, and shows the plain virtual menu.
 
 ## Languages
 

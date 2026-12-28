@@ -21,6 +21,7 @@ struct _LauncherApplication {
 	/* Both from 1 to MAX_GRID_SIZE. */
 	uint32_t grid_columns;
 	uint32_t grid_rows;
+	bool simple; /* whether to ignore XDG menus */
 };
 
 G_DEFINE_FINAL_TYPE(LauncherApplication, launcher_application, GTK_TYPE_APPLICATION)
@@ -33,6 +34,7 @@ static const GOptionEntry options[] = {
 	/* Strings, because GApplication drops integer options that are 0. */
 	{ "grid-columns", 0, 0, G_OPTION_ARG_STRING, NULL, N_("Columns of the grid, 1 to 32 (default: 4)"), N_("N") },
 	{ "grid-rows", 0, 0, G_OPTION_ARG_STRING, NULL, N_("Visible rows of the grid, 1 to 32 (default: 4)"), N_("N") },
+	{ "simple", 0, 0, G_OPTION_ARG_NONE, NULL, N_("Ignore XDG menus, just scan desktop files"), NULL },
 	G_OPTION_ENTRY_NULL,
 };
 
@@ -64,6 +66,7 @@ static gint handle_local_options(GApplication *application, GVariantDict *values
 
 	g_variant_dict_lookup(values, "logfile", "^&ay", &path);
 	g_variant_dict_lookup(values, "loglevel", "&s", &level_name);
+	self->simple = g_variant_dict_contains(values, "simple");
 
 	if (level_name != NULL && !log_parse_level(level_name, &level)) {
 		g_printerr(_("glnch: unknown log level \"%s\"\n"), level_name);
@@ -111,7 +114,7 @@ static void launcher_application_activate(GApplication *application)
 	GtkWidget *launcher = launcher_window_new(GTK_APPLICATION(application), apps, self->grid_columns,
 	                                          self->grid_rows);
 	gtk_window_present(GTK_WINDOW(launcher));
-	app_list_load(apps);
+	app_list_load(apps, self->simple);
 }
 
 static void launcher_application_class_init(LauncherApplicationClass *klass)
@@ -130,7 +133,8 @@ static void launcher_application_init(LauncherApplication *self)
 	/* GApplication would not translate the descriptions itself. */
 	for (const GOptionEntry *p = options; p->long_name != NULL; p++)
 		g_application_add_main_option(G_APPLICATION(self), p->long_name, p->short_name, (GOptionFlags)p->flags,
-		                              p->arg, _(p->description), _(p->arg_description));
+		                              p->arg, _(p->description),
+		                              p->arg_description != NULL ? _(p->arg_description) : NULL);
 }
 
 LauncherApplication *launcher_application_new(void)

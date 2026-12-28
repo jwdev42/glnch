@@ -7,6 +7,7 @@
 #pragma once
 
 #include <gio/gio.h>
+#include <stdbool.h>
 
 /* Everything that can be shown: the installed applications and their menus. */
 typedef struct {
@@ -17,8 +18,13 @@ typedef struct {
 void catalog_free(Catalog *catalog);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(Catalog, catalog_free)
 
-/* Read menus and applications from the XDG directories in a background thread. */
-void catalog_load_async(GCancellable *cancellable, GAsyncReadyCallback callback, gpointer user_data);
+/*
+ * Read menus and applications from the XDG directories in a background thread.
+ * `simple` ignores all menu files: there is every application, and one menu for
+ * each main category.
+ */
+void catalog_load_async(bool simple, GCancellable *cancellable, GAsyncReadyCallback callback,
+                        gpointer user_data);
 
 /*
  * Returns the catalog, owned by the caller, or NULL if cancelled. `*problem` may

@@ -210,13 +210,13 @@ static void on_loaded(GObject *source, GAsyncResult *result, gpointer user_data)
 		app_list_set_content(self, catalog->entries, catalog->menus);
 }
 
-void app_list_load(AppList *self)
+void app_list_load(AppList *self, bool simple)
 {
 	g_return_if_fail(APP_IS_LIST(self));
 
 	self->loading = true;
 	update_state(self);
-	catalog_load_async(NULL, on_loaded, g_object_ref(self));
+	catalog_load_async(simple, NULL, on_loaded, g_object_ref(self));
 }
 
 GListModel *app_list_get_items(AppList *self)

@@ -11,7 +11,7 @@
 /* Where to look. All lists are NULL-terminated, highest precedence first. */
 typedef struct {
 	const char *prefix;                /* $XDG_MENU_PREFIX or NULL */
-	const char *const *menu_dirs;      /* the "menus" directories */
+	const char *const *menu_dirs;      /* the "menus" directories; if empty, no menu file is read */
 	const char *const *app_dirs;       /* for <DefaultAppDirs> */
 	const char *const *directory_dirs; /* for <DefaultDirectoryDirs> */
 } MenuPaths;

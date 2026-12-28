@@ -12,9 +12,10 @@
 #include "model/menu_merge.h"
 #include "model/menu_parse.h"
 
-/* The environment, copied in the calling thread because getenv() is not safe
- * while another thread changes it. All but `home` may be NULL. */
 typedef struct {
+	bool simple;
+	/* The environment, copied in the calling thread because getenv() is not safe
+	 * while another thread changes it. All but `home` may be NULL. */
 	char *home;
 	char *data_home;
 	char *data_dirs;
@@ -67,9 +68,12 @@ static Catalog *load(Job *job)
 		g_strv_builder_add(app_dirs_builder, ((const DataRoot *)g_ptr_array_index(roots, i))->path);
 	g_auto(GStrv) app_dirs = g_strv_builder_end(app_dirs_builder);
 
+	static const char *const no_dirs[] = { NULL };
+	if (job->simple)
+		g_info("Ignoring all menu files");
 	const MenuPaths paths = {
 		.prefix = job->menu_prefix,
-		.menu_dirs = (const char *const *)menu_dirs,
+		.menu_dirs = job->simple ? no_dirs : (const char *const *)menu_dirs,
 		.app_dirs = (const char *const *)app_dirs,
 		.directory_dirs = (const char *const *)directory_dirs,
 	};
@@ -90,9 +94,11 @@ static void run_job(GTask *task, gpointer source, gpointer task_data, GCancellab
 	g_task_return_pointer(task, load(task_data), (GDestroyNotify)catalog_free);
 }
 
-void catalog_load_async(GCancellable *cancellable, GAsyncReadyCallback callback, gpointer user_data)
+void catalog_load_async(bool simple, GCancellable *cancellable, GAsyncReadyCallback callback,
+                        gpointer user_data)
 {
 	Job *job = g_new0(Job, 1);
+	job->simple = simple;
 	job->home = g_strdup(g_get_home_dir());
 	job->data_home = g_strdup(g_getenv("XDG_DATA_HOME"));
 	job->data_dirs = g_strdup(g_getenv("XDG_DATA_DIRS"));

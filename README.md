@@ -64,6 +64,7 @@ Applications start in the home directory, unless their desktop file names anothe
 | `--logfile=FILE` | append log messages to `FILE` instead of writing to stderr |
 | `--grid-columns=N` | columns of the grid, 1 to 32, default 4 |
 | `--grid-rows=N` | rows visible without scrolling, 1 to 32, default 4 |
+| `--simple` | ignore XDG menus, just scan desktop files, see [Menus](#menus) |
 | `--loglevel=LEVEL` | `error`, `critical`, `warning`, `message` (default), `info` or `debug` |
 
 ## Menus
@@ -90,6 +91,9 @@ are added. For example, `~/.config/menus/applications-merged/mine.menu`:
             </Include>
         </Menu>
     </Menu>
+
+With `--simple`, glnch reads none of these files. "All" shows every application, and
+there is one menu for each main category.
 
 `<KDELegacyDirs>`, separators and inlined submenus are ignored.
 

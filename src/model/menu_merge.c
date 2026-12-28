@@ -490,7 +490,7 @@ MenuNode *menu_merge_load(const MenuPaths *paths)
 	MenuNode *root = load_main_file(paths, &path);
 
 	if (root == NULL) {
-		g_info("No menu file found, using the main categories");
+		g_info("Using the main categories");
 		root = virtual_menu_new();
 		resolve_merges(&loader, root, NULL, 0);
 	} else {

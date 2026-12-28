@@ -16,11 +16,11 @@ static void on_done(GObject *source, GAsyncResult *result, gpointer user_data)
 	*out = g_object_ref(result);
 }
 
-static Catalog *load(GError **problem)
+static Catalog *load(bool simple, GError **problem)
 {
 	g_autoptr(GAsyncResult) result = NULL;
 
-	catalog_load_async(NULL, on_done, &result);
+	catalog_load_async(simple, NULL, on_done, &result);
 	while (result == NULL)
 		g_main_context_iteration(NULL, TRUE);
 	return catalog_load_finish(result, problem);
@@ -52,7 +52,7 @@ static void loads_everything(void **state)
 	g_autoptr(GError) problem = NULL;
 	(void)state;
 
-	g_autoptr(Catalog) catalog = load(&problem);
+	g_autoptr(Catalog) catalog = load(false, &problem);
 	assert_null(problem);
 	assert_int_equal(catalog->entries->len, 2);
 	assert_int_equal(catalog->menus->len, 1);
@@ -68,10 +68,31 @@ static void uses_menu_files(void **state)
 	           "<Menu><Name>R</Name><Menu><Name>N</Name><Include><All/></Include></Menu></Menu>");
 	g_setenv("XDG_MENU_PREFIX", "x-", TRUE);
 
-	g_autoptr(Catalog) catalog = load(NULL);
+	g_autoptr(Catalog) catalog = load(false, NULL);
 	assert_int_equal(catalog->menus->len, 2);
 	assert_string_equal(app_menu_get_name(g_ptr_array_index(catalog->menus, 0)), "Mine");
 	assert_string_equal(app_menu_get_name(g_ptr_array_index(catalog->menus, 1)), "N");
+}
+
+static void ignores_menus_if_simple(void **state)
+{
+	/* The main menu shows only application A, and the drop-in adds a menu. */
+	write_file(*state, "etc/menus/x-applications.menu",
+	           "<Menu><Name>R</Name><DefaultAppDirs/><Menu><Name>M</Name>"
+	           "<Include><Category>X</Category></Include></Menu></Menu>");
+	write_file(*state, "config/menus/applications-merged/y.menu",
+	           "<Menu><Name>R</Name><Menu><Name>N</Name><Include><Category>X</Category></Include></Menu></Menu>");
+	g_setenv("XDG_MENU_PREFIX", "x-", TRUE);
+
+	g_autoptr(Catalog) normal = load(false, NULL);
+	assert_int_equal(normal->entries->len, 1);
+	assert_int_equal(normal->menus->len, 2);
+
+	g_autoptr(Catalog) simple = load(true, NULL);
+	assert_int_equal(simple->entries->len, 2);
+	assert_int_equal(simple->menus->len, 1);
+	AppMenu *games = g_ptr_array_index(simple->menus, 0);
+	assert_string_equal(app_menu_get_name(games), "Games");
 }
 
 static void reports_problems_and_entries(void **state)
@@ -80,7 +101,7 @@ static void reports_problems_and_entries(void **state)
 	(void)state;
 
 	g_setenv("XDG_DATA_DIRS", "relative:/nonexistent", TRUE);
-	g_autoptr(Catalog) catalog = load(&problem);
+	g_autoptr(Catalog) catalog = load(false, &problem);
 	assert_non_null(problem);
 	assert_non_null(catalog);
 	assert_int_equal(catalog->entries->len, 1);
@@ -91,6 +112,7 @@ int main(void)
 	const struct CMUnitTest tests[] = {
 		cmocka_unit_test_setup_teardown(loads_everything, make_tree, remove_directory),
 		cmocka_unit_test_setup_teardown(uses_menu_files, make_tree, remove_directory),
+		cmocka_unit_test_setup_teardown(ignores_menus_if_simple, make_tree, remove_directory),
 		cmocka_unit_test_setup_teardown(reports_problems_and_entries, make_tree, remove_directory),
 	};
 	return cmocka_run_group_tests(tests, NULL, NULL);
