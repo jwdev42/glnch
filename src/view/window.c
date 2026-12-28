@@ -11,7 +11,7 @@
 
 #include <gtk4-layer-shell.h>
 
-enum { DEFAULT_WIDTH = 980, DEFAULT_HEIGHT = 660, SCREEN_MARGIN = 48 };
+enum { SCREEN_MARGIN = 48 };
 
 static const char page_grid[] = "grid";
 static const char page_status[] = "status";
@@ -22,10 +22,14 @@ struct _LauncherWindow {
 	AppList *apps;
 	GtkSingleSelection *selection;
 
+	uint32_t grid_columns;
+	uint32_t grid_rows; /* visible without scrolling */
+
 	/* Owned by the widget tree. */
 	GtkWidget *search;
 	GtkWidget *error_label;
 	GtkWidget *stack;
+	GtkWidget *scroller;
 	GtkWidget *status_label;
 	GtkWidget *grid;
 
@@ -201,13 +205,44 @@ static void show_error(LauncherWindow *self)
 	gtk_widget_set_visible(self->error_label, error != NULL);
 }
 
+static int32_t natural_size(GtkWidget *widget, GtkOrientation orientation)
+{
+	int natural = 0;
+
+	gtk_widget_measure(widget, orientation, -1, NULL, &natural, NULL, NULL);
+	return natural;
+}
+
+/* The size of the tiles depends on the font and the style sheet, and the grid is
+ * still empty. So measure a sample tile, and then the content around a grid that
+ * has room for the wanted number of tiles. */
+static void measure_content(LauncherWindow *self, int32_t *width, int32_t *height)
+{
+	GtkWidget *content = gtk_window_get_child(GTK_WINDOW(self));
+	GtkWidget *tile = app_tile_new();
+
+	gtk_box_append(GTK_BOX(content), tile);
+	int32_t tile_width = natural_size(tile, GTK_ORIENTATION_HORIZONTAL);
+	int32_t tile_height = natural_size(tile, GTK_ORIENTATION_VERTICAL);
+	gtk_box_remove(GTK_BOX(content), tile);
+
+	gtk_widget_set_size_request(self->scroller, (int32_t)self->grid_columns * tile_width,
+	                            (int32_t)self->grid_rows * tile_height);
+	*width = natural_size(content, GTK_ORIENTATION_HORIZONTAL);
+	*height = natural_size(content, GTK_ORIENTATION_VERTICAL);
+	/* Do not keep the window from being smaller on a small screen. */
+	gtk_widget_set_size_request(self->scroller, -1, -1);
+}
+
 /* The compositor picks the output only once the window is mapped, so make it
  * fit all of them. */
 static void set_size(LauncherWindow *self)
 {
 	GListModel *monitors = gdk_display_get_monitors(gtk_widget_get_display(GTK_WIDGET(self)));
-	int32_t width = DEFAULT_WIDTH;
-	int32_t height = DEFAULT_HEIGHT;
+	int32_t width = 0;
+	int32_t height = 0;
+
+	measure_content(self, &width, &height);
 
 	for (guint i = 0; i < g_list_model_get_n_items(monitors); i++) {
 		g_autoptr(GdkMonitor) monitor = g_list_model_get_item(monitors, i);
@@ -243,7 +278,6 @@ static void launcher_window_init(LauncherWindow *self)
 	gtk_window_set_title(GTK_WINDOW(self), "glnch");
 	gtk_window_set_decorated(GTK_WINDOW(self), FALSE);
 	gtk_widget_add_css_class(GTK_WIDGET(self), "launcher");
-	set_size(self);
 	set_up_layer(GTK_WINDOW(self));
 }
 
@@ -257,16 +291,16 @@ static GtkWidget *create_grid(LauncherWindow *self)
 	self->selection = g_object_new(GTK_TYPE_SINGLE_SELECTION, "autoselect", FALSE, "can-unselect", TRUE,
 	                               "model", app_list_get_items(self->apps), NULL);
 	self->grid = gtk_grid_view_new(GTK_SELECTION_MODEL(g_object_ref(self->selection)), factory);
-	gtk_grid_view_set_min_columns(GTK_GRID_VIEW(self->grid), 2);
-	gtk_grid_view_set_max_columns(GTK_GRID_VIEW(self->grid), 12);
+	gtk_grid_view_set_min_columns(GTK_GRID_VIEW(self->grid), self->grid_columns);
+	gtk_grid_view_set_max_columns(GTK_GRID_VIEW(self->grid), self->grid_columns);
 	gtk_grid_view_set_tab_behavior(GTK_GRID_VIEW(self->grid), GTK_LIST_TAB_ITEM);
 	g_signal_connect_object(self->grid, "activate", G_CALLBACK(on_grid_activated), self,
 	                        G_CONNECT_SWAPPED);
 
-	GtkWidget *scroller = gtk_scrolled_window_new();
-	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroller), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroller), self->grid);
-	return scroller;
+	/* Scrolls horizontally only if the screen is too narrow for the font size. */
+	self->scroller = gtk_scrolled_window_new();
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(self->scroller), self->grid);
+	return self->scroller;
 }
 
 static GtkWidget *create_search(LauncherWindow *self)
@@ -293,6 +327,7 @@ static void build_content(LauncherWindow *self)
 	gtk_widget_add_css_class(self->error_label, "error-bar");
 	gtk_label_set_wrap(GTK_LABEL(self->error_label), TRUE);
 	gtk_label_set_xalign(GTK_LABEL(self->error_label), 0);
+	gtk_widget_set_visible(self->error_label, FALSE);
 
 	self->status_label = gtk_label_new(NULL);
 	gtk_widget_add_css_class(self->status_label, "status");
@@ -303,11 +338,12 @@ static void build_content(LauncherWindow *self)
 	gtk_stack_add_named(GTK_STACK(self->stack), create_grid(self), page_grid);
 	gtk_stack_add_named(GTK_STACK(self->stack), self->status_label, page_status);
 
-	GtkWidget *body = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+	GtkWidget *body = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	gtk_widget_add_css_class(body, "main-area");
 	gtk_box_append(GTK_BOX(body), category_bar_new(self->apps));
 	gtk_box_append(GTK_BOX(body), self->stack);
 
-	GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+	GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	gtk_widget_add_css_class(content, "content");
 	gtk_box_append(GTK_BOX(content), create_search(self));
 	gtk_box_append(GTK_BOX(content), self->error_label);
@@ -315,13 +351,18 @@ static void build_content(LauncherWindow *self)
 	gtk_window_set_child(GTK_WINDOW(self), content);
 }
 
-GtkWidget *launcher_window_new(GtkApplication *application, AppList *apps)
+GtkWidget *launcher_window_new(GtkApplication *application, AppList *apps, uint32_t grid_columns,
+                               uint32_t grid_rows)
 {
 	g_return_val_if_fail(GTK_IS_APPLICATION(application) && APP_IS_LIST(apps), NULL);
+	g_return_val_if_fail(grid_columns > 0 && grid_rows > 0, NULL);
 
 	LauncherWindow *self = g_object_new(LAUNCHER_TYPE_WINDOW, "application", application, NULL);
 	self->apps = g_object_ref(apps);
+	self->grid_columns = grid_columns;
+	self->grid_rows = grid_rows;
 	build_content(self);
+	set_size(self);
 
 	/* Capture phase: Escape closes the window, whatever has the focus. */
 	GtkEventController *keys = gtk_event_controller_key_new();

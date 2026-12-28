@@ -56,7 +56,43 @@ Applications start in the home directory, unless their desktop file names anothe
 | Option | Meaning |
 | --- | --- |
 | `--logfile=FILE` | append log messages to `FILE` instead of writing to stderr |
+| `--grid-columns=N` | columns of the grid, 1 to 32, default 4 |
+| `--grid-rows=N` | rows visible without scrolling, 1 to 32, default 4 |
 | `--loglevel=LEVEL` | `error`, `critical`, `warning`, `message` (default), `info` or `debug` |
+
+## Appearance
+
+All sizes are relative to the font size of the desktop. To change the proportions of
+the tiles, override these variables in `~/.config/gtk-4.0/gtk.css`:
+
+    .launcher {
+        --tile-icon-size: 4em;
+        --tile-name-gap: 0.5em;    /* between icon and name */
+        --tile-name-height: 1em;
+        --tile-tag-gap: 0.5em;     /* between name and tags */
+        --tile-tag-height: 1em;
+        --tile-width: 14em;        /* default: twice the height of all lines */
+    }
+
+The lines have the classes `icon-line`, `name-line` and `tag-line` for any other CSS.
+The margin around each tile has the class `grid-margin`:
+
+    .launcher .grid-margin { margin: 0.1em; }
+
+Each tag has its own class for its colors: `tag-global`, `tag-user`, `tag-native` and
+`tag-flatpak`. The class `badge` applies to all of them. For example:
+
+    .launcher .tag-flatpak {
+        color: white;
+        background-color: #7b3fa8;
+    }
+
+To try out changes live, use the CSS tab of the GTK inspector:
+
+    GTK_DEBUG=interactive build/debug/glnch
+
+The window size is determined at startup, so restart glnch after changing the tile size.
+It is limited by the smallest screen; a grid that does not fit scrolls.
 
 ## Environment
 

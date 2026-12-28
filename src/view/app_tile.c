@@ -8,8 +8,6 @@
 
 static const char fallback_icon[] = "application-x-executable";
 
-enum { TILE_WIDTH = 140, ICON_SIZE = 56, NAME_CHARS = 14 };
-
 struct _AppTile {
 	GtkBox parent_instance;
 
@@ -24,7 +22,8 @@ G_DEFINE_FINAL_TYPE(AppTile, app_tile, GTK_TYPE_BOX)
 
 static void app_tile_class_init(AppTileClass *klass)
 {
-	(void)klass;
+	/* With the name "box", the default theme would add its own margins. */
+	gtk_widget_class_set_css_name(GTK_WIDGET_CLASS(klass), "tile");
 }
 
 static GtkWidget *append_badge(GtkBox *box)
@@ -36,28 +35,27 @@ static GtkWidget *append_badge(GtkBox *box)
 	return badge;
 }
 
+/* One line below the other. style.css sets their sizes and margins. */
 static void app_tile_init(AppTile *self)
 {
 	gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
-	gtk_box_set_spacing(GTK_BOX(self), 6);
-	gtk_widget_add_css_class(GTK_WIDGET(self), "tile");
-	/* The grid expects all cells to need the same width. */
-	gtk_widget_set_size_request(GTK_WIDGET(self), TILE_WIDTH, -1);
+	gtk_widget_add_css_class(GTK_WIDGET(self), "grid-margin");
 
 	self->icon = gtk_image_new();
-	gtk_image_set_pixel_size(GTK_IMAGE(self->icon), ICON_SIZE);
+	gtk_widget_add_css_class(self->icon, "icon-line");
 	gtk_box_append(GTK_BOX(self), self->icon);
 
 	self->name = gtk_label_new(NULL);
 	gtk_label_set_ellipsize(GTK_LABEL(self->name), PANGO_ELLIPSIZE_END);
-	gtk_label_set_max_width_chars(GTK_LABEL(self->name), NAME_CHARS);
+	gtk_widget_add_css_class(self->name, "name-line");
 	gtk_box_append(GTK_BOX(self), self->name);
 
-	GtkWidget *badges = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
-	gtk_widget_set_halign(badges, GTK_ALIGN_CENTER);
-	self->scope = append_badge(GTK_BOX(badges));
-	self->origin = append_badge(GTK_BOX(badges));
-	gtk_box_append(GTK_BOX(self), badges);
+	GtkWidget *tags = g_object_new(GTK_TYPE_BOX, "css-name", "tags", NULL);
+	gtk_widget_add_css_class(tags, "tag-line");
+	gtk_widget_set_halign(tags, GTK_ALIGN_CENTER);
+	self->scope = append_badge(GTK_BOX(tags));
+	self->origin = append_badge(GTK_BOX(tags));
+	gtk_box_append(GTK_BOX(self), tags);
 }
 
 GtkWidget *app_tile_new(void)
@@ -65,14 +63,14 @@ GtkWidget *app_tile_new(void)
 	return g_object_new(APP_TYPE_TILE, NULL);
 }
 
-static void set_badge(GtkWidget *badge, const char *text, const char *tooltip, bool highlighted)
+/* Replaces all classes, as the tile may have shown another application before. */
+static void set_badge(GtkWidget *badge, const char *text, const char *tooltip, const char *css_class)
 {
+	const char *classes[] = { "badge", css_class, NULL };
+
 	gtk_label_set_text(GTK_LABEL(badge), text);
 	gtk_widget_set_tooltip_text(badge, tooltip);
-	if (highlighted)
-		gtk_widget_add_css_class(badge, "highlighted");
-	else
-		gtk_widget_remove_css_class(badge, "highlighted");
+	gtk_widget_set_css_classes(badge, classes);
 }
 
 /* Listing the fallback as a second name of the themed icon would not do: GTK
@@ -101,11 +99,11 @@ void app_tile_set_item(AppTile *self, AppItem *item)
 	gtk_widget_set_tooltip_text(GTK_WIDGET(self), tooltip != NULL ? tooltip : name);
 
 	if (app_item_is_user(item))
-		set_badge(self->scope, "User", "Installed for the current user only", true);
+		set_badge(self->scope, "User", "Installed for the current user only", "tag-user");
 	else
-		set_badge(self->scope, "Global", "Installed for all users", false);
+		set_badge(self->scope, "Global", "Installed for all users", "tag-global");
 	if (app_item_is_flatpak(item))
-		set_badge(self->origin, "Flatpak", "Installed through Flatpak", true);
+		set_badge(self->origin, "Flatpak", "Installed through Flatpak", "tag-flatpak");
 	else
-		set_badge(self->origin, "Native", "Installed natively", false);
+		set_badge(self->origin, "Native", "Installed natively", "tag-native");
 }

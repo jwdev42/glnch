@@ -4,26 +4,45 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+/* The proportions of a tile. The window adapts to them at startup. */
 window.launcher {
+	--tile-icon-size: 4em;
+	--tile-name-gap: 0.5em; /* between icon and name */
+	--tile-name-height: 1em;
+	--tile-tag-gap: 0.5em; /* between name and tags */
+	--tile-tag-height: 1em;
+	--tile-height: calc(var(--tile-icon-size) + var(--tile-name-gap) + var(--tile-name-height) +
+	                    var(--tile-tag-gap) + var(--tile-tag-height));
+	--tile-width: calc(2 * var(--tile-height));
+
 	background: transparent;
 }
 
 .launcher .content {
-	padding: 16px;
+	padding: 1em;
 	border: 1px solid alpha(currentColor, 0.15);
-	border-radius: 18px;
+	border-radius: 1.1em;
+	border-spacing: 0.75em;
 	background-color: alpha(@theme_bg_color, 0.97);
 }
 
+.launcher .main-area {
+	border-spacing: 0.75em;
+}
+
 .launcher entry {
-	min-height: 42px;
-	border-radius: 12px;
+	min-height: 2.4em;
+	border-radius: 0.7em;
 	font-size: 1.15em;
 }
 
+.launcher entry > image {
+	-gtk-icon-size: 1em;
+}
+
 .launcher .error-bar {
-	padding: 10px 14px;
-	border-radius: 10px;
+	padding: 0.6em 0.9em;
+	border-radius: 0.6em;
 	color: white;
 	background-color: #b3261e;
 }
@@ -34,52 +53,92 @@ window.launcher {
 }
 
 .launcher .categories {
-	min-width: 140px;
+	min-width: 9em;
+	border-spacing: 0.5em;
+}
+
+.launcher .category-list {
+	border-spacing: 0.125em;
 }
 
 .launcher gridview {
-	/* GTK ignores spacing when it chooses the number of columns, which makes
-	 * them too narrow. Use the padding of the cells instead. */
 	border-spacing: 0;
 	background: transparent;
 }
 
-/* GTK's default theme gives every box in a grid cell a margin and spacing. */
-.launcher gridview > child box {
-	margin: 0;
-	border-spacing: 0;
-}
-
+/* All padding and margins belong to the tile, so that a sample tile is as big as a cell. */
 .launcher gridview > child {
-	padding: 3px;
-	border-radius: 14px;
+	padding: 0;
+	border-radius: 0.75em;
 	background: transparent;
 	color: inherit;
 }
 
-.launcher .tile {
-	padding: 12px 8px;
-	border-radius: 12px;
+/* The horizontal padding is twice the vertical one, like width and height. */
+.launcher tile {
+	min-width: var(--tile-width);
+	padding: 0.25em 0.5em;
+	border-radius: 0.75em;
 	transition: background-color 120ms ease-out;
 }
 
-.launcher gridview > child:hover .tile {
+/* Around every tile, so the gap between two neighbours is twice as wide. */
+.launcher .grid-margin {
+	margin: 0.1em;
+}
+
+.launcher .icon-line {
+	min-height: var(--tile-icon-size);
+	-gtk-icon-size: var(--tile-icon-size);
+}
+
+.launcher .name-line {
+	min-height: var(--tile-name-height);
+	margin-top: var(--tile-name-gap);
+	/* A plain number would be a multiple of the line height of the font. */
+	line-height: 1em;
+}
+
+.launcher .tag-line {
+	min-height: var(--tile-tag-height);
+	margin-top: var(--tile-tag-gap);
+	border-spacing: 0.25em;
+}
+
+.launcher gridview > child:hover tile {
 	background-color: alpha(currentColor, 0.08);
 }
 
-.launcher gridview > child:selected .tile {
+.launcher gridview > child:selected tile {
 	background-color: alpha(@theme_selected_bg_color, 0.3);
 	box-shadow: inset 0 0 0 1px @theme_selected_bg_color;
 }
 
+/* Text and padding together have to fit into the 1em of the tag line. */
 .launcher .badge {
-	padding: 1px 7px;
+	padding: 0.15em 0.6em;
 	border-radius: 99px;
 	font-size: 0.72em;
-	background-color: alpha(currentColor, 0.1);
+	line-height: 1em;
 }
 
-.launcher .badge.highlighted {
-	color: white;
-	background-color: #2a6fc9;
+/* Opaque, so that they look the same on light, dark and selected tiles. */
+.launcher .tag-global {
+	color: #3a4350;
+	background-color: #dfe3e8;
+}
+
+.launcher .tag-user {
+	color: #0b3d91;
+	background-color: #cfe2ff;
+}
+
+.launcher .tag-native {
+	color: #17592a;
+	background-color: #d3f0d6;
+}
+
+.launcher .tag-flatpak {
+	color: #5b1a8b;
+	background-color: #ead6fb;
 }

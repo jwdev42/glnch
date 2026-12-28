@@ -37,7 +37,6 @@ static void category_bar_class_init(CategoryBarClass *klass)
 static void category_bar_init(CategoryBar *self)
 {
 	gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
-	gtk_box_set_spacing(GTK_BOX(self), 8);
 	gtk_widget_add_css_class(GTK_WIDGET(self), "categories");
 	self->toggles = g_ptr_array_new();
 }
@@ -144,7 +143,8 @@ static GtkWidget *append_category(CategoryBar *self, GtkBox *list, const char *l
 
 static GtkWidget *create_list(CategoryBar *self)
 {
-	GtkWidget *list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+	GtkWidget *list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_widget_add_css_class(list, "category-list");
 
 	self->all = append_category(self, GTK_BOX(list), "All");
 	for (size_t i = 0; i < category_count(); i++) {

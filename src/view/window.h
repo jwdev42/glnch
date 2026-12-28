@@ -15,4 +15,7 @@
 #define LAUNCHER_TYPE_WINDOW (launcher_window_get_type())
 G_DECLARE_FINAL_TYPE(LauncherWindow, launcher_window, LAUNCHER, WINDOW, GtkApplicationWindow)
 
-GtkWidget *launcher_window_new(GtkApplication *application, AppList *apps);
+/* The window is made to show the given number of grid columns and rows, both at
+ * least 1, as far as the screen has room for them. */
+GtkWidget *launcher_window_new(GtkApplication *application, AppList *apps, uint32_t grid_columns,
+                               uint32_t grid_rows);

@@ -12,8 +12,14 @@
 
 #include <stdlib.h>
 
+enum { DEFAULT_GRID_SIZE = 4, MAX_GRID_SIZE = 32 };
+
 struct _LauncherApplication {
 	GtkApplication parent_instance;
+
+	/* Both from 1 to MAX_GRID_SIZE. */
+	uint32_t grid_columns;
+	uint32_t grid_rows;
 };
 
 G_DEFINE_FINAL_TYPE(LauncherApplication, launcher_application, GTK_TYPE_APPLICATION)
@@ -23,17 +29,37 @@ static const GOptionEntry options[] = {
 	  "FILE" },
 	{ "loglevel", 0, 0, G_OPTION_ARG_STRING, NULL,
 	  "Least severe level to log: error, critical, warning, message (default), info, debug", "LEVEL" },
+	/* Strings, because GApplication drops integer options that are 0. */
+	{ "grid-columns", 0, 0, G_OPTION_ARG_STRING, NULL, "Columns of the grid, 1 to 32 (default: 4)", "N" },
+	{ "grid-rows", 0, 0, G_OPTION_ARG_STRING, NULL, "Visible rows of the grid, 1 to 32 (default: 4)", "N" },
 	G_OPTION_ENTRY_NULL,
 };
+
+/* Leaves size alone if the option is not given. */
+static bool parse_grid_size(GVariantDict *values, const char *option, uint32_t *size)
+{
+	const char *text = NULL;
+	guint64 value = 0;
+	g_autoptr(GError) error = NULL;
+
+	if (!g_variant_dict_lookup(values, option, "&s", &text))
+		return true;
+	if (!g_ascii_string_to_unsigned(text, 10, 1, MAX_GRID_SIZE, &value, &error)) {
+		g_printerr("glnch: --%s: %s\n", option, error->message);
+		return false;
+	}
+	*size = (uint32_t)value;
+	return true;
+}
 
 /* Returns an exit status, or -1 to go on. */
 static gint handle_local_options(GApplication *application, GVariantDict *values)
 {
+	LauncherApplication *self = LAUNCHER_APPLICATION(application);
 	const char *path = NULL;
 	const char *level_name = NULL;
 	GLogLevelFlags level = G_LOG_LEVEL_MESSAGE;
 	g_autoptr(GError) error = NULL;
-	(void)application;
 
 	g_variant_dict_lookup(values, "logfile", "^&ay", &path);
 	g_variant_dict_lookup(values, "loglevel", "&s", &level_name);
@@ -42,6 +68,9 @@ static gint handle_local_options(GApplication *application, GVariantDict *values
 		g_printerr("glnch: unknown log level \"%s\"\n", level_name);
 		return EXIT_FAILURE;
 	}
+	if (!parse_grid_size(values, "grid-columns", &self->grid_columns) ||
+	    !parse_grid_size(values, "grid-rows", &self->grid_rows))
+		return EXIT_FAILURE;
 	if (!log_init(path, level, &error)) {
 		g_printerr("glnch: %s\n", error->message);
 		return EXIT_FAILURE;
@@ -67,6 +96,7 @@ static void launcher_application_startup(GApplication *application)
 
 static void launcher_application_activate(GApplication *application)
 {
+	LauncherApplication *self = LAUNCHER_APPLICATION(application);
 	GtkWindow *window = gtk_application_get_active_window(GTK_APPLICATION(application));
 
 	/* A second invocation ends up here in the first process. */
@@ -77,7 +107,9 @@ static void launcher_application_activate(GApplication *application)
 
 	/* The window keeps the list alive. Show it before looking for applications. */
 	g_autoptr(AppList) apps = app_list_new();
-	gtk_window_present(GTK_WINDOW(launcher_window_new(GTK_APPLICATION(application), apps)));
+	GtkWidget *launcher = launcher_window_new(GTK_APPLICATION(application), apps, self->grid_columns,
+	                                          self->grid_rows);
+	gtk_window_present(GTK_WINDOW(launcher));
 	app_list_load(apps);
 }
 
@@ -92,6 +124,8 @@ static void launcher_application_class_init(LauncherApplicationClass *klass)
 
 static void launcher_application_init(LauncherApplication *self)
 {
+	self->grid_columns = DEFAULT_GRID_SIZE;
+	self->grid_rows = DEFAULT_GRID_SIZE;
 	g_application_add_main_option_entries(G_APPLICATION(self), options);
 }
 
