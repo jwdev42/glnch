@@ -37,6 +37,13 @@
 - Keyboard navigation must be possible.
 - The fuzzy search starts as soon as one starts typing in the application grid window.
 - UTF-8 aware, app must work with UTF-8 locales, must render utf8 text correctly.
+- The main window and the grid UI must scale depending on the font size.
+- Every application icon in the app selection grid view should be sized to 4 em, then 0.5 em space followed by 1 em text line. Below that, another 0.5 em space and a 1 em line with the tags (user/global, flatpak/native). Making the inner height 7 em.
+- Icon, text and tags are separate lines with their own CSS classes. Their sizes and the margins between them are configurable with CSS variables.
+- Each tag has its own background and font color, set through its own CSS class (`tag-global`, `tag-user`, `tag-native`, `tag-flatpak`).
+- Every grid element has a margin of 0.1 em (CSS class `grid-margin`), so that neighbours do not touch.
+- Every row has 4 application columns by default, and 4 rows are visible. The command line options `--grid-columns` and `--grid-rows` change that (1 to 32).
+- Every column should have a width of 2x the height.
 
 ## App discovery and performance
 
