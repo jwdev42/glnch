@@ -8,21 +8,10 @@
 
 #include "model/data_dirs.h"
 
-#include <gio/gio.h>
-
 /*
- * Find all applications below the given DataRoots. If several files share a
- * desktop file ID, the one in the earliest root wins. Returns an array of
- * DesktopEntry in no particular order, owned by the caller. Blocks.
+ * Read all desktop files below the given DataRoots. Returns one GHashTable per
+ * root, in the same order, owned by the caller. It maps desktop file IDs to a
+ * DesktopEntry, or to NULL if the application must not be shown, not even if
+ * another root has a file with the same ID. Blocks.
  */
 GPtrArray *discovery_scan(const GPtrArray *roots);
-
-/* Resolve the XDG directories and scan them in a background thread. */
-void discovery_run_async(GCancellable *cancellable, GAsyncReadyCallback callback,
-                         gpointer user_data);
-
-/*
- * Returns the entries as discovery_scan() does, or NULL if cancelled. `*problem`
- * may be set in either case, see data_dirs_resolve().
- */
-GPtrArray *discovery_run_finish(GAsyncResult *result, GError **problem);

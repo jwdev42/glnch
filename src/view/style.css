@@ -52,13 +52,18 @@ window.launcher {
 	opacity: 0.6;
 }
 
-.launcher .categories {
+.launcher .menus {
 	min-width: 9em;
 	border-spacing: 0.5em;
 }
 
-.launcher .category-list {
+.launcher .menu-list {
 	border-spacing: 0.125em;
+}
+
+/* The indentation of a submenu, once for each level. */
+.launcher .menu-level {
+	min-width: 0.8em;
 }
 
 .launcher gridview {

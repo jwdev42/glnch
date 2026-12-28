@@ -116,11 +116,6 @@ GIcon *app_item_get_icon(AppItem *self)
 	return self->icon;
 }
 
-CategoryMask app_item_get_categories(AppItem *self)
-{
-	return desktop_entry_get_categories(self->entry);
-}
-
 bool app_item_is_user(AppItem *self)
 {
 	return desktop_entry_get_scope(self->entry) == SCOPE_USER;

@@ -16,7 +16,7 @@ struct _DesktopEntry {
 	char *comment;
 	char *icon;
 	char **keywords;
-	CategoryMask categories;
+	char **categories;
 	EntryScope scope;
 	EntryOrigin origin;
 	bool terminal;
@@ -35,6 +35,7 @@ static void desktop_entry_finalize(GObject *object)
 	g_free(self->comment);
 	g_free(self->icon);
 	g_strfreev(self->keywords);
+	g_strfreev(self->categories);
 	G_OBJECT_CLASS(desktop_entry_parent_class)->finalize(object);
 }
 
@@ -46,6 +47,12 @@ static void desktop_entry_class_init(DesktopEntryClass *klass)
 static void desktop_entry_init(DesktopEntry *self)
 {
 	(void)self;
+}
+
+/* Like g_strdupv(), but turns NULL into an empty list. */
+static char **copy_list(const char *const *list)
+{
+	return list != NULL ? g_strdupv((char **)list) : g_new0(char *, 1);
 }
 
 DesktopEntry *desktop_entry_new(const DesktopEntryInfo *info)
@@ -60,10 +67,8 @@ DesktopEntry *desktop_entry_new(const DesktopEntryInfo *info)
 	self->generic_name = g_strdup(info->generic_name);
 	self->comment = g_strdup(info->comment);
 	self->icon = g_strdup(info->icon);
-	self->keywords = info->keywords != NULL
-		? g_strdupv((char **)info->keywords)
-		: g_new0(char *, 1);
-	self->categories = info->categories;
+	self->keywords = copy_list(info->keywords);
+	self->categories = copy_list(info->categories);
 	self->scope = info->scope;
 	self->origin = info->origin;
 	self->terminal = info->terminal;
@@ -105,9 +110,14 @@ const char *const *desktop_entry_get_keywords(DesktopEntry *self)
 	return (const char *const *)self->keywords;
 }
 
-CategoryMask desktop_entry_get_categories(DesktopEntry *self)
+const char *const *desktop_entry_get_categories(DesktopEntry *self)
 {
-	return self->categories;
+	return (const char *const *)self->categories;
+}
+
+bool desktop_entry_has_category(DesktopEntry *self, const char *category)
+{
+	return g_strv_contains((const char *const *)self->categories, category);
 }
 
 EntryScope desktop_entry_get_scope(DesktopEntry *self)

@@ -22,7 +22,7 @@ static const char suffix[] = ".desktop";
  * the result fields; the pool's shutdown publishes them to the scanning thread. */
 typedef struct {
 	const DataRoot *root;
-	size_t precedence;
+	size_t root_index;
 	char *path;
 	char *id;
 	ParseResult result;
@@ -40,7 +40,7 @@ struct Ancestor {
 
 typedef struct {
 	const DataRoot *root;
-	size_t precedence;
+	size_t root_index;
 	GPtrArray *candidates;
 } Walk;
 
@@ -106,10 +106,12 @@ static void walk_directory(const Walk *walk, const char *path, const char *prefi
 		if (item->d_type != DT_DIR && g_str_has_suffix(name, suffix)) {
 			Candidate *candidate = g_new0(Candidate, 1);
 			candidate->root = walk->root;
-			candidate->precedence = walk->precedence;
+			candidate->root_index = walk->root_index;
 			candidate->path = g_build_filename(path, name, NULL);
 			candidate->id = g_strconcat(prefix, name, NULL);
 			g_ptr_array_add(walk->candidates, candidate);
+		} else if (walk->root->legacy) {
+			continue;
 		} else if (item->d_type == DT_DIR || item->d_type == DT_LNK || item->d_type == DT_UNKNOWN) {
 			g_autofree char *child_path = g_build_filename(path, name, NULL);
 			g_autofree char *child_prefix = g_strconcat(prefix, name, "-", NULL);
@@ -127,8 +129,8 @@ static void parse_candidate(gpointer data, gpointer user_data)
 	g_autoptr(GError) error = NULL;
 	(void)user_data;
 
-	candidate->result = parse_desktop_file(candidate->path, candidate->id, candidate->root->scope,
-	                                       candidate->root->origin, &candidate->entry, &error);
+	candidate->result = parse_desktop_file(candidate->path, candidate->id, candidate->root,
+	                                       &candidate->entry, &error);
 	if (candidate->result == PARSE_FAILED)
 		g_warning("Skipping %s: %s", candidate->path, error->message);
 }
@@ -155,15 +157,19 @@ static void parse_all(const GPtrArray *candidates)
 	g_thread_pool_free(pool, FALSE, TRUE);
 }
 
-static gint compare_precedence(gconstpointer a, gconstpointer b)
+/* "a-b.desktop" and "a/b.desktop" share an ID. Do not let the order of readdir()
+ * decide between them. */
+static gint compare_paths(gconstpointer a, gconstpointer b)
 {
 	const Candidate *x = a, *y = b;
-
-	if (x->precedence != y->precedence)
-		return x->precedence < y->precedence ? -1 : 1;
-	/* "a-b.desktop" and "a/b.desktop" share an ID. Do not let the order of
-	 * readdir() decide between them. */
 	return strcmp(x->path, y->path);
+}
+
+/* Hidden applications have no entry. */
+static void entry_free(gpointer entry)
+{
+	if (entry != NULL)
+		g_object_unref(entry);
 }
 
 GPtrArray *discovery_scan(const GPtrArray *roots)
@@ -172,87 +178,30 @@ GPtrArray *discovery_scan(const GPtrArray *roots)
 
 	int64_t start = g_get_monotonic_time();
 	g_autoptr(GPtrArray) candidates = g_ptr_array_new_with_free_func((GDestroyNotify)candidate_free);
+	GPtrArray *tables = g_ptr_array_new_with_free_func((GDestroyNotify)g_hash_table_unref);
 
 	for (size_t i = 0; i < roots->len; i++) {
 		const DataRoot *root = g_ptr_array_index(roots, i);
-		const Walk walk = { .root = root, .precedence = i, .candidates = candidates };
-		walk_directory(&walk, root->path, "", NULL);
+		const Walk walk = { .root = root, .root_index = i, .candidates = candidates };
+		walk_directory(&walk, root->path, root->prefix != NULL ? root->prefix : "", NULL);
+		g_ptr_array_add(tables, g_hash_table_new_full(g_str_hash, g_str_equal, g_free, entry_free));
 	}
 	parse_all(candidates);
-	g_ptr_array_sort_values(candidates, compare_precedence);
+	g_ptr_array_sort_values(candidates, compare_paths);
 
-	/* The set borrows the IDs from the candidates. */
-	g_autoptr(GHashTable) taken = g_hash_table_new(g_str_hash, g_str_equal);
-	GPtrArray *entries = g_ptr_array_new_with_free_func(g_object_unref);
 	for (size_t i = 0; i < candidates->len; i++) {
 		Candidate *candidate = g_ptr_array_index(candidates, i);
+		GHashTable *table = g_ptr_array_index(tables, candidate->root_index);
 		if (candidate->result == PARSE_FAILED)
 			continue;
-		if (!g_hash_table_add(taken, candidate->id)) {
-			g_debug("%s: overridden by a file with higher precedence", candidate->path);
+		if (g_hash_table_contains(table, candidate->id)) {
+			g_debug("%s: another file has the same ID", candidate->path);
 			continue;
 		}
-		if (candidate->result == PARSE_VISIBLE)
-			g_ptr_array_add(entries, g_steal_pointer(&candidate->entry));
+		g_hash_table_insert(table, g_steal_pointer(&candidate->id), g_steal_pointer(&candidate->entry));
 	}
 
-	g_debug("Found %u applications in %u files within %.2f ms", entries->len, candidates->len,
+	g_debug("Read %u files within %.2f ms", candidates->len,
 	        (double)(g_get_monotonic_time() - start) / 1000.0);
-	return entries;
-}
-
-/* Copied in the calling thread, because getenv() is not safe while another
- * thread changes the environment. */
-typedef struct {
-	char *home;
-	char *data_home;
-	char *data_dirs;
-	GError *problem;
-} Job;
-
-static void job_free(Job *job)
-{
-	g_free(job->home);
-	g_free(job->data_home);
-	g_free(job->data_dirs);
-	g_clear_error(&job->problem);
-	g_free(job);
-}
-
-static void run_job(GTask *task, gpointer source, gpointer task_data, GCancellable *cancellable)
-{
-	Job *job = task_data;
-	(void)source;
-	(void)cancellable;
-
-	g_autoptr(GPtrArray) roots = data_dirs_resolve(job->home, job->data_home, job->data_dirs,
-	                                               &job->problem);
-	g_task_return_pointer(task, discovery_scan(roots), (GDestroyNotify)g_ptr_array_unref);
-}
-
-void discovery_run_async(GCancellable *cancellable, GAsyncReadyCallback callback,
-                         gpointer user_data)
-{
-	Job *job = g_new0(Job, 1);
-	job->home = g_strdup(g_get_home_dir());
-	job->data_home = g_strdup(g_getenv("XDG_DATA_HOME"));
-	job->data_dirs = g_strdup(g_getenv("XDG_DATA_DIRS"));
-
-	g_autoptr(GTask) task = g_task_new(NULL, cancellable, callback, user_data);
-	g_task_set_task_data(task, job, (GDestroyNotify)job_free);
-	g_task_run_in_thread(task, run_job);
-}
-
-GPtrArray *discovery_run_finish(GAsyncResult *result, GError **problem)
-{
-	g_return_val_if_fail(g_task_is_valid(result, NULL), NULL);
-
-	GTask *task = G_TASK(result);
-	GPtrArray *entries = g_task_propagate_pointer(task, problem);
-	if (entries != NULL) {
-		Job *job = g_task_get_task_data(task);
-		if (job->problem != NULL)
-			g_propagate_error(problem, g_steal_pointer(&job->problem));
-	}
-	return entries;
+	return tables;
 }

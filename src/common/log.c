@@ -8,6 +8,7 @@
 
 #include <errno.h>
 #include <gio/gio.h>
+#include <glib/gi18n.h>
 #include <glib/gstdio.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -72,7 +73,7 @@ bool log_init(const char *path, GLogLevelFlags level, GError **error)
 		if (stream == NULL) {
 			int saved_errno = errno;
 			g_set_error(error, G_IO_ERROR, g_io_error_from_errno(saved_errno),
-			            "Cannot open log file \"%s\": %s", path, g_strerror(saved_errno));
+			            _("Cannot open log file \"%s\": %s"), path, g_strerror(saved_errno));
 			return false;
 		}
 	}

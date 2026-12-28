@@ -4,31 +4,35 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-#include "model/category.h"
+#include "model/virtual_menu.h"
 
 #include "support.h"
 
-static void maps_names_to_bits(void **state)
+static void has_a_menu_for_each_main_category(void **state)
 {
-	const char *known[] = { "GTK", "Network", "X-Foo", "Game", "Network", "", NULL };
-	const char *unknown[] = { "GTK", "game", NULL };
-	CategoryMask mask = category_mask_from_names(known);
+	static const char *const categories[] = {
+		"AudioVideo", "Audio", "Video", "Development", "Education", "Game", "Graphics", "HealthFitness",
+		"Network", "Office", "Science", "Settings", "System", "Utility",
+	};
+	g_autoptr(MenuNode) root = virtual_menu_new();
+	size_t n = 0;
 	(void)state;
 
-	size_t n = 0;
-	for (size_t i = 0; i < category_count(); i++) {
-		if ((mask & category_bit(i)) == 0)
+	for (size_t i = 0; i < menu_node_count(root); i++) {
+		const MenuNode *menu = menu_node_child(root, i);
+		if (menu->type != NODE_MENU)
 			continue;
-		assert_true(g_str_equal(category_label(i), "Network") || g_str_equal(category_label(i), "Games"));
+		const MenuNode *include = menu_node_last(menu, NODE_INCLUDE);
+		assert_non_null(include);
+		assert_true(n < G_N_ELEMENTS(categories));
+		assert_string_equal(menu_node_child(include, 0)->text, categories[n]);
 		n++;
 	}
-	assert_int_equal(n, 2);
-	assert_int_equal(category_mask_from_names(unknown), 0);
-	assert_int_equal(category_mask_from_names(NULL), 0);
+	assert_int_equal(n, G_N_ELEMENTS(categories));
 }
 
 int main(void)
 {
-	const struct CMUnitTest tests[] = { cmocka_unit_test(maps_names_to_bits) };
+	const struct CMUnitTest tests[] = { cmocka_unit_test(has_a_menu_for_each_main_category) };
 	return cmocka_run_group_tests(tests, NULL, NULL);
 }

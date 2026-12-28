@@ -23,7 +23,6 @@ const char *app_item_get_name(AppItem *self);
 const char *app_item_get_description(AppItem *self);
 /* NULL if the application has none. A themed icon may be missing in the theme. */
 GIcon *app_item_get_icon(AppItem *self);
-CategoryMask app_item_get_categories(AppItem *self);
 bool app_item_is_user(AppItem *self);
 bool app_item_is_flatpak(AppItem *self);
 

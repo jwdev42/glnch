@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "model/desktop_entry.h"
+#include "model/data_dirs.h"
 
 typedef enum {
 	PARSE_VISIBLE, /* an application to show */
@@ -15,12 +15,19 @@ typedef enum {
 } ParseResult;
 
 /*
- * Read a desktop file. `*entry` is set only for PARSE_VISIBLE and owned by the
- * caller, `error` only for PARSE_FAILED. An X-Flatpak key in the file turns
- * `origin` into ORIGIN_FLATPAK. Thread-safe.
+ * Read a desktop file that belongs to `root`. `*entry` is set only for
+ * PARSE_VISIBLE and owned by the caller, `error` only for PARSE_FAILED. An
+ * X-Flatpak key in the file makes it a Flatpak, wherever it is. Thread-safe.
  */
-ParseResult parse_desktop_file(const char *path, const char *id, EntryScope scope,
-                               EntryOrigin origin, DesktopEntry **entry, GError **error);
+ParseResult parse_desktop_file(const char *path, const char *id, const DataRoot *root,
+                               DesktopEntry **entry, GError **error);
+
+/*
+ * Read a .directory file, which describes a menu. `*name` is set only for
+ * PARSE_VISIBLE and owned by the caller. PARSE_MASKED means that the menu is not
+ * to be shown. Thread-safe.
+ */
+ParseResult parse_directory_file(const char *path, char **name, GError **error);
 
 /*
  * Load a desktop file as a key file, keeping only the current locale's

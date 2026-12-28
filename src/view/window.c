@@ -7,8 +7,9 @@
 #include "view/window.h"
 
 #include "view/app_tile.h"
-#include "view/category_bar.h"
+#include "view/menu_bar.h"
 
+#include <glib/gi18n.h>
 #include <gtk4-layer-shell.h>
 
 enum { SCREEN_MARGIN = 48 };
@@ -156,13 +157,25 @@ static void setup_cell(GtkSignalListItemFactory *factory, GtkListItem *cell)
 	gtk_list_item_set_child(cell, app_tile_new());
 }
 
+/* What a screen reader says. Complete phrases, so that they can be translated. */
+static char *describe_item(AppItem *item)
+{
+	const char *name = app_item_get_name(item);
+
+	if (app_item_is_user(item))
+		return app_item_is_flatpak(item)
+			? g_strdup_printf(_("%s, installed for you through Flatpak"), name)
+			: g_strdup_printf(_("%s, installed for you natively"), name);
+	return app_item_is_flatpak(item)
+		? g_strdup_printf(_("%s, installed for all users through Flatpak"), name)
+		: g_strdup_printf(_("%s, installed for all users natively"), name);
+}
+
 static void bind_cell(GtkSignalListItemFactory *factory, GtkListItem *cell)
 {
 	AppItem *item = gtk_list_item_get_item(cell);
 	const char *description = app_item_get_description(item);
-	g_autofree char *label = g_strdup_printf("%s, %s, %s", app_item_get_name(item),
-	                                         app_item_is_user(item) ? "user" : "global",
-	                                         app_item_is_flatpak(item) ? "flatpak" : "native");
+	g_autofree char *label = describe_item(item);
 	(void)factory;
 
 	app_tile_set_item(APP_TILE(gtk_list_item_get_child(cell)), item);
@@ -178,13 +191,13 @@ static void show_state(LauncherWindow *self)
 	self->loading = app_list_get_state(self->apps) == APP_LIST_LOADING;
 	switch (app_list_get_state(self->apps)) {
 	case APP_LIST_LOADING:
-		text = "Looking for applications…";
+		text = _("Looking for applications…");
 		break;
 	case APP_LIST_NO_APPS:
-		text = "No applications found";
+		text = _("No applications found");
 		break;
 	case APP_LIST_NO_MATCH:
-		text = "No matching applications";
+		text = _("No matching applications");
 		break;
 	case APP_LIST_READY:
 		gtk_stack_set_visible_child_name(GTK_STACK(self->stack), page_grid);
@@ -306,7 +319,7 @@ static GtkWidget *create_grid(LauncherWindow *self)
 static GtkWidget *create_search(LauncherWindow *self)
 {
 	self->search = gtk_search_entry_new();
-	gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(self->search), "Type to search");
+	gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(self->search), _("Type to search"));
 	gtk_search_entry_set_search_delay(GTK_SEARCH_ENTRY(self->search), 0);
 	gtk_search_entry_set_key_capture_widget(GTK_SEARCH_ENTRY(self->search), GTK_WIDGET(self));
 	g_signal_connect_object(self->search, "search-changed", G_CALLBACK(on_search_changed), self,
@@ -340,7 +353,7 @@ static void build_content(LauncherWindow *self)
 
 	GtkWidget *body = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	gtk_widget_add_css_class(body, "main-area");
-	gtk_box_append(GTK_BOX(body), category_bar_new(self->apps));
+	gtk_box_append(GTK_BOX(body), menu_bar_new(self->apps));
 	gtk_box_append(GTK_BOX(body), self->stack);
 
 	GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -372,8 +385,7 @@ GtkWidget *launcher_window_new(GtkApplication *application, AppList *apps, uint3
 
 	g_signal_connect_object(apps, "notify::state", G_CALLBACK(show_state), self, G_CONNECT_SWAPPED);
 	g_signal_connect_object(apps, "notify::error", G_CALLBACK(show_error), self, G_CONNECT_SWAPPED);
-	g_signal_connect_object(apps, "notify::selected-categories", G_CALLBACK(select_none), self,
-	                        G_CONNECT_SWAPPED);
+	g_signal_connect_object(apps, "selection-changed", G_CALLBACK(select_none), self, G_CONNECT_SWAPPED);
 	g_signal_connect_object(apps, "launch-finished", G_CALLBACK(on_launch_finished), self,
 	                        G_CONNECT_SWAPPED);
 	show_state(self);

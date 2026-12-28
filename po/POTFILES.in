@@ -1,0 +1,13 @@
+# glnch - GTK based application launcher
+# SPDX-FileCopyrightText: Copyright (c) 2026 Joerg Walter
+# SPDX-License-Identifier: GPL-3.0-or-later
+src/application.c
+src/common/log.c
+src/common/read_file.c
+src/model/data_dirs.c
+src/model/launch.c
+src/model/virtual_menu.c
+src/view/app_tile.c
+src/view/menu_bar.c
+src/view_model/app_list.c
+src/view/window.c

@@ -6,74 +6,16 @@
 
 #include "model/parse_desktop.h"
 
-#include <errno.h>
-#include <fcntl.h>
+#include "common/i18n.h"
+#include "common/read_file.h"
+
 #include <gio/gio.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include <glib/gi18n.h>
 
 /* Real files stay far below this, even with every translation included. */
 enum { MAX_FILE_SIZE = 1024 * 1024 };
 
 static const char group[] = G_KEY_FILE_DESKTOP_GROUP;
-
-static void set_errno_error(GError **error, const char *action, int errnum)
-{
-	g_set_error(error, G_IO_ERROR, g_io_error_from_errno(errnum), "%s: %s", action,
-	            g_strerror(errnum));
-}
-
-static bool read_file(const char *path, char **data, size_t *length, GError **error)
-{
-	bool ok = false;
-	char *buffer = NULL;
-	struct stat st;
-
-	/* O_NONBLOCK: opening a FIFO must not wait for a writer. */
-	int fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
-	if (fd < 0) {
-		set_errno_error(error, "Cannot open file", errno);
-		return false;
-	}
-	if (fstat(fd, &st) != 0) {
-		set_errno_error(error, "Cannot inspect file", errno);
-		goto cleanup;
-	}
-	if (!S_ISREG(st.st_mode)) {
-		g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE, "Not a regular file");
-		goto cleanup;
-	}
-	if (st.st_size > MAX_FILE_SIZE) {
-		g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "File is too large");
-		goto cleanup;
-	}
-
-	size_t size = (size_t)st.st_size;
-	size_t used = 0;
-	buffer = g_malloc(size + 1);
-	while (used < size) {
-		ssize_t n = read(fd, buffer + used, size - used);
-		if (n < 0 && errno == EINTR)
-			continue;
-		if (n < 0) {
-			set_errno_error(error, "Cannot read file", errno);
-			goto cleanup;
-		}
-		if (n == 0) /* truncated since fstat() */
-			break;
-		used += (size_t)n;
-	}
-	buffer[used] = '\0';
-
-	*data = g_steal_pointer(&buffer);
-	*length = used;
-	ok = true;
-
-cleanup:
-	g_free(buffer);
-	close(fd);
-	return ok;
-}
 
 GKeyFile *parse_desktop_load(const char *path, GError **error)
 {
@@ -81,7 +23,7 @@ GKeyFile *parse_desktop_load(const char *path, GError **error)
 
 	g_autofree char *data = NULL;
 	size_t length = 0;
-	if (!read_file(path, &data, &length, error))
+	if (!read_file(path, MAX_FILE_SIZE, &data, &length, error))
 		return NULL;
 
 	g_autoptr(GKeyFile) file = g_key_file_new();
@@ -101,11 +43,86 @@ static bool get_flag(GKeyFile *file, const char *key)
 	return g_key_file_get_boolean(file, group, key, NULL);
 }
 
-/* Optional single-line text: missing, malformed and blank values all become NULL. */
-static char *get_text(GKeyFile *file, const char *key)
-{
-	char *text = g_key_file_get_locale_string(file, group, key, NULL, NULL);
+/* What is needed to translate the keys of a file. */
+typedef struct {
+	GKeyFile *file;
+	char **locales; /* to look for, best first */
+	char *domain;   /* gettext domain of the application, or NULL */
+} Translator;
 
+/* The user's locales in the order that the Desktop Entry Specification demands:
+ * "sr_YU" before "sr@Latn". GLib has it the other way round. */
+static char **list_locales(void)
+{
+	g_autoptr(GPtrArray) locales = g_ptr_array_new_null_terminated(0, g_free, TRUE);
+
+	for (const char *const *p = g_get_language_names(); *p != NULL; p++) {
+		/* Keys never include an encoding, and the plain key stands for "C". */
+		if (strchr(*p, '.') != NULL || g_str_equal(*p, "C"))
+			continue;
+		const char *previous = locales->len > 0 ? g_ptr_array_index(locales, locales->len - 1) : "";
+		const char *modifier = strchr(previous, '@');
+		bool swap = modifier != NULL && strchr(previous, '_') == NULL && strchr(*p, '@') == NULL &&
+			(*p)[modifier - previous] == '_' && strncmp(previous, *p, (size_t)(modifier - previous)) == 0;
+		g_ptr_array_insert(locales, swap ? (gint)locales->len - 1 : -1, g_strdup(*p));
+	}
+	return (char **)g_ptr_array_steal(locales, NULL);
+}
+
+/* Some vendors keep translations in the catalogue of the application instead of
+ * the file. The name of the key that tells its domain varies. */
+static char *find_gettext_domain(GKeyFile *file)
+{
+	g_auto(GStrv) keys = g_key_file_get_keys(file, group, NULL, NULL);
+
+	for (char **p = keys; p != NULL && *p != NULL; p++) {
+		if (g_str_has_prefix(*p, "X-") && g_str_has_suffix(*p, "-Gettext-Domain"))
+			return g_key_file_get_string(file, group, *p, NULL);
+	}
+	return NULL;
+}
+
+static void translator_init(Translator *self, GKeyFile *file)
+{
+	self->file = file;
+	self->locales = list_locales();
+	self->domain = find_gettext_domain(file);
+}
+
+static void translator_clear(Translator *self)
+{
+	g_strfreev(self->locales);
+	g_free(self->domain);
+}
+
+G_DEFINE_AUTO_CLEANUP_CLEAR_FUNC(Translator, translator_clear)
+
+/* The name of the key with the best translation, `key` itself if there is none. */
+static char *find_key(const Translator *self, const char *key)
+{
+	for (char **p = self->locales; *p != NULL; p++) {
+		g_autofree char *localized = g_strdup_printf("%s[%s]", key, *p);
+		g_autofree char *value = g_key_file_get_string(self->file, group, localized, NULL);
+		if (value != NULL)
+			return g_steal_pointer(&localized);
+	}
+	return g_strdup(key);
+}
+
+/* Optional single-line text: missing, malformed and blank values all become NULL.
+ * `is_translated` may be NULL. */
+static char *get_text(const Translator *self, const char *key, bool *is_translated)
+{
+	g_autofree char *found = find_key(self, key);
+	char *text = g_key_file_get_string(self->file, group, found, NULL);
+	bool translated = !g_str_equal(found, key);
+
+	if (text != NULL && !translated && self->domain != NULL) {
+		char *foreign = g_strdup(i18n_translate_foreign(self->domain, text));
+		translated = !g_str_equal(foreign, text);
+		g_free(text);
+		text = foreign;
+	}
 	/* Values may contain escaped line breaks, which would distort the layout. */
 	for (char *p = text; p != NULL && *p != '\0'; p++) {
 		if (g_ascii_iscntrl(*p))
@@ -113,7 +130,20 @@ static char *get_text(GKeyFile *file, const char *key)
 	}
 	if (text != NULL && *g_strstrip(text) == '\0')
 		g_clear_pointer(&text, g_free);
+	if (is_translated != NULL)
+		*is_translated = translated;
 	return text;
+}
+
+/* An icon may differ by locale, but is no text for a catalogue. */
+static char *get_icon(const Translator *self)
+{
+	g_autofree char *key = find_key(self, G_KEY_FILE_DESKTOP_KEY_ICON);
+	char *icon = g_key_file_get_string(self->file, group, key, NULL);
+
+	if (icon != NULL && *g_strstrip(icon) == '\0')
+		g_clear_pointer(&icon, g_free);
+	return icon;
 }
 
 static bool list_contains(char **list, const char *item)
@@ -146,6 +176,18 @@ static bool program_exists(const char *program)
 	return found != NULL;
 }
 
+/* The specification forbids running a command with an unknown field code. */
+static bool has_valid_field_codes(const char *exec)
+{
+	static const char known[] = "fFuUickdDnNvm%"; /* some are deprecated, but known */
+
+	for (const char *p = strchr(exec, '%'); p != NULL; p = strchr(p + 2, '%')) {
+		if (p[1] == '\0' || strchr(known, p[1]) == NULL)
+			return false;
+	}
+	return true;
+}
+
 /* Check the command. `*installed` tells whether its program can be found. */
 static bool check_exec(GKeyFile *file, bool *installed, GError **error)
 {
@@ -164,14 +206,18 @@ static bool check_exec(GKeyFile *file, bool *installed, GError **error)
 		g_prefix_error_literal(error, "Exec is invalid: ");
 		return false;
 	}
+	if (!has_valid_field_codes(exec)) {
+		g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "Exec has an unknown field code");
+		return false;
+	}
 	*installed = program_exists(argv[0]);
 	return true;
 }
 
-ParseResult parse_desktop_file(const char *path, const char *id, EntryScope scope,
-                               EntryOrigin origin, DesktopEntry **entry, GError **error)
+ParseResult parse_desktop_file(const char *path, const char *id, const DataRoot *root,
+                               DesktopEntry **entry, GError **error)
 {
-	g_return_val_if_fail(path != NULL && id != NULL && entry != NULL, PARSE_FAILED);
+	g_return_val_if_fail(path != NULL && id != NULL && root != NULL && entry != NULL, PARSE_FAILED);
 
 	*entry = NULL;
 	g_autoptr(GKeyFile) file = parse_desktop_load(path, error);
@@ -197,7 +243,9 @@ ParseResult parse_desktop_file(const char *path, const char *id, EntryScope scop
 		return PARSE_MASKED;
 	}
 
-	g_autofree char *name = get_text(file, G_KEY_FILE_DESKTOP_KEY_NAME);
+	g_auto(Translator) translator = { 0 };
+	translator_init(&translator, file);
+	g_autofree char *name = get_text(&translator, G_KEY_FILE_DESKTOP_KEY_NAME, NULL);
 	if (name == NULL) {
 		g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "Name is missing or invalid");
 		return PARSE_FAILED;
@@ -218,14 +266,18 @@ ParseResult parse_desktop_file(const char *path, const char *id, EntryScope scop
 		return PARSE_MASKED;
 	}
 
-	g_autofree char *generic_name = get_text(file, G_KEY_FILE_DESKTOP_KEY_GENERIC_NAME);
-	g_autofree char *comment = get_text(file, G_KEY_FILE_DESKTOP_KEY_COMMENT);
-	g_autofree char *icon = get_text(file, G_KEY_FILE_DESKTOP_KEY_ICON);
-	g_auto(GStrv) keywords = g_key_file_get_locale_string_list(file, group, "Keywords", NULL, NULL, NULL);
+	g_autofree char *generic_name = get_text(&translator, G_KEY_FILE_DESKTOP_KEY_GENERIC_NAME, NULL);
+	g_autofree char *comment = get_text(&translator, G_KEY_FILE_DESKTOP_KEY_COMMENT, NULL);
+	g_autofree char *icon = get_icon(&translator);
+	g_autofree char *keywords_key = find_key(&translator, "Keywords");
+	g_auto(GStrv) keywords = g_key_file_get_string_list(file, group, keywords_key, NULL, NULL);
 	g_auto(GStrv) categories = g_key_file_get_string_list(file, group, G_KEY_FILE_DESKTOP_KEY_CATEGORIES,
 	                                                      NULL, NULL);
-	if (g_key_file_has_key(file, group, "X-Flatpak", NULL))
-		origin = ORIGIN_FLATPAK;
+	static const char *const legacy_categories[] = { "Legacy", NULL };
+	const char *const *shown_categories = (const char *const *)categories;
+	if (root->legacy && (categories == NULL || *categories == NULL))
+		shown_categories = legacy_categories;
+	bool is_flatpak = g_key_file_has_key(file, group, "X-Flatpak", NULL);
 
 	*entry = desktop_entry_new(&(DesktopEntryInfo){
 		.id = id,
@@ -235,10 +287,40 @@ ParseResult parse_desktop_file(const char *path, const char *id, EntryScope scop
 		.comment = comment,
 		.icon = icon,
 		.keywords = (const char *const *)keywords,
-		.categories = category_mask_from_names((const char *const *)categories),
-		.scope = scope,
-		.origin = origin,
+		.categories = shown_categories,
+		.scope = root->scope,
+		.origin = is_flatpak ? ORIGIN_FLATPAK : root->origin,
 		.terminal = get_flag(file, G_KEY_FILE_DESKTOP_KEY_TERMINAL),
 	});
+	return PARSE_VISIBLE;
+}
+
+ParseResult parse_directory_file(const char *path, char **name, GError **error)
+{
+	g_return_val_if_fail(path != NULL && name != NULL, PARSE_FAILED);
+
+	*name = NULL;
+	g_autoptr(GKeyFile) file = parse_desktop_load(path, error);
+	if (file == NULL)
+		return PARSE_FAILED;
+	if (get_flag(file, G_KEY_FILE_DESKTOP_KEY_HIDDEN) || get_flag(file, G_KEY_FILE_DESKTOP_KEY_NO_DISPLAY) ||
+	    !shown_in_current_desktop(file))
+		return PARSE_MASKED;
+
+	g_autofree char *type = g_key_file_get_string(file, group, G_KEY_FILE_DESKTOP_KEY_TYPE, NULL);
+	if (g_strcmp0(type, G_KEY_FILE_DESKTOP_TYPE_DIRECTORY) != 0) {
+		g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "Type is not Directory");
+		return PARSE_FAILED;
+	}
+	g_auto(Translator) translator = { 0 };
+	bool is_translated = false;
+	translator_init(&translator, file);
+	g_autofree char *text = get_text(&translator, G_KEY_FILE_DESKTOP_KEY_NAME, &is_translated);
+	if (text == NULL) {
+		g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "Name is missing or invalid");
+		return PARSE_FAILED;
+	}
+	/* Our own catalogue knows only common menu names, so it comes last. */
+	*name = is_translated ? g_steal_pointer(&text) : g_strdup(i18n_translate_menu(text));
 	return PARSE_VISIBLE;
 }

@@ -6,6 +6,8 @@
 
 #include "model/data_dirs.h"
 
+#include "common/xdg_dirs.h"
+
 #include "support.h"
 
 /* Resolve with $d in the values replaced by the test directory, and render the
@@ -22,8 +24,13 @@ static char *resolve(const char *directory, const char *data_home, const char *d
 	if (local != NULL)
 		g_string_replace(local, "$d", directory, 0);
 
-	g_autoptr(GPtrArray) roots = data_dirs_resolve(home, local != NULL ? local->str : NULL,
-	                                               dirs != NULL ? dirs->str : NULL, &error);
+	/* The fallback is a directory without applications, not that of the system. */
+	g_autofree char *invalid = NULL;
+	g_autofree char *base = xdg_dirs_home("XDG_DATA_HOME", local != NULL ? local->str : NULL, home,
+	                                      ".local/share");
+	g_auto(GStrv) bases = xdg_dirs_list("XDG_DATA_DIRS", dirs != NULL ? dirs->str : NULL, "/nonexistent",
+	                                    &invalid);
+	g_autoptr(GPtrArray) roots = data_dirs_resolve(home, base, (const char *const *)bases, invalid, &error);
 	assert_non_null(roots);
 	*problem = error != NULL;
 

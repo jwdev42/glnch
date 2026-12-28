@@ -15,7 +15,8 @@ static const char minimal[] = "[Desktop Entry]\nType=Application\nName=A\nExec=s
 static ParseResult parse(const char *path, DesktopEntry **entry)
 {
 	g_autoptr(GError) error = NULL;
-	ParseResult result = parse_desktop_file(path, "a.desktop", SCOPE_USER, ORIGIN_NATIVE, entry, &error);
+	g_autoptr(DataRoot) root = data_root_new("/", SCOPE_USER, ORIGIN_NATIVE);
+	ParseResult result = parse_desktop_file(path, "a.desktop", root, entry, &error);
 
 	/* The outputs must agree with the result, whatever the input is. */
 	assert_int_equal(result == PARSE_VISIBLE, *entry != NULL);
@@ -55,8 +56,9 @@ static void reads_all_fields(void **state)
 	assert_int_equal(desktop_entry_get_scope(entry), SCOPE_USER);
 	assert_int_equal(desktop_entry_get_origin(entry), ORIGIN_FLATPAK);
 
-	const char *expected[] = { "Utility", "System", NULL };
-	assert_int_equal(desktop_entry_get_categories(entry), category_mask_from_names(expected));
+	assert_true(desktop_entry_has_category(entry, "Utility"));
+	assert_true(desktop_entry_has_category(entry, "System"));
+	assert_false(desktop_entry_has_category(entry, "Game"));
 }
 
 static void masks_entries(void **state)
@@ -131,6 +133,41 @@ static void accepts_dbus_activation_without_exec(void **state)
 	                 PARSE_VISIBLE);
 }
 
+static void checks_field_codes(void **state)
+{
+	const char *directory = *state;
+
+	assert_int_equal(parse_with(directory, "Exec=sh %f %F %u %U %i %c %k %d %D %n %N %v %m\n"), PARSE_VISIBLE);
+	assert_int_equal(parse_with(directory, "Exec=sh 100%% %%x\n"), PARSE_VISIBLE);
+	assert_int_equal(parse_with(directory, "Exec=sh %x\n"), PARSE_FAILED);
+	assert_int_equal(parse_with(directory, "Exec=sh %%%x\n"), PARSE_FAILED);
+	assert_int_equal(parse_with(directory, "Exec=sh 100%\n"), PARSE_FAILED);
+}
+
+static void check_name(const char *directory, const char *names, const char *expected)
+{
+	g_autofree char *path = g_build_filename(directory, "a.desktop", NULL);
+	g_autofree char *text = g_strconcat("[Desktop Entry]\nType=Application\nExec=sh\nName=plain\n", names, NULL);
+	g_autoptr(DesktopEntry) entry = NULL;
+
+	assert_true(g_file_set_contents(path, text, -1, NULL));
+	assert_int_equal(parse(path, &entry), PARSE_VISIBLE);
+	assert_string_equal(desktop_entry_get_name(entry), expected);
+}
+
+static void picks_the_best_translation(void **state)
+{
+	const char *directory = *state;
+
+	g_setenv("LANGUAGE", "sr_YU.UTF-8@Latn", TRUE);
+	check_name(directory, "Name[sr]=1\nName[sr@Latn]=2\nName[sr_YU]=3\nName[sr_YU@Latn]=4\n", "4");
+	check_name(directory, "Name[sr]=1\nName[sr@Latn]=2\nName[sr_YU]=3\n", "3");
+	check_name(directory, "Name[sr]=1\nName[sr@Latn]=2\n", "2");
+	check_name(directory, "Name[sr]=1\nName[de]=5\n", "1");
+	check_name(directory, "Name[de]=5\n", "plain");
+	g_setenv("LANGUAGE", "de", TRUE);
+}
+
 static void rejects_special_files(void **state)
 {
 	const char *directory = *state;
@@ -161,6 +198,8 @@ int main(void)
 		cmocka_unit_test_setup_teardown(flattens_line_breaks, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(accepts_dbus_activation_without_exec, make_directory,
 		                                remove_directory),
+		cmocka_unit_test_setup_teardown(checks_field_codes, make_directory, remove_directory),
+		cmocka_unit_test_setup_teardown(picks_the_best_translation, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(rejects_special_files, make_directory, remove_directory),
 	};
 	return cmocka_run_group_tests(tests, NULL, NULL);

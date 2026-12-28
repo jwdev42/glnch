@@ -7,9 +7,10 @@
 #include "view_model/app_list.h"
 
 #include "common/fuzzy.h"
-#include "model/discovery.h"
+#include "model/catalog.h"
 #include "model/launch.h"
 
+#include <glib/gi18n.h>
 #include <gtk/gtk.h>
 
 /*
@@ -27,8 +28,8 @@ struct _AppList {
 	GtkSortListModel *sorted;
 
 	char **words; /* folded words of the query */
-	CategoryMask selected_categories;
-	CategoryMask available_categories;
+	GListStore *menus;
+	GHashTable *selected_menus; /* set of AppMenu; empty means everything */
 	bool match_all;
 
 	AppListState state;
@@ -37,10 +38,10 @@ struct _AppList {
 	char *error;
 };
 
-enum { PROP_0, PROP_STATE, PROP_ERROR, PROP_AVAILABLE_CATEGORIES, PROP_SELECTED_CATEGORIES, N_PROPS };
+enum { PROP_0, PROP_STATE, PROP_ERROR, N_PROPS };
 static GParamSpec *properties[N_PROPS];
 
-enum { SIGNAL_LAUNCH_FINISHED, N_SIGNALS };
+enum { SIGNAL_SELECTION_CHANGED, SIGNAL_LAUNCH_FINISHED, N_SIGNALS };
 static guint signals[N_SIGNALS];
 
 G_DEFINE_FINAL_TYPE(AppList, app_list, G_TYPE_OBJECT)
@@ -56,12 +57,6 @@ static void app_list_get_property(GObject *object, guint id, GValue *value, GPar
 	case PROP_ERROR:
 		g_value_set_string(value, self->error);
 		break;
-	case PROP_AVAILABLE_CATEGORIES:
-		g_value_set_uint(value, self->available_categories);
-		break;
-	case PROP_SELECTED_CATEGORIES:
-		g_value_set_uint(value, self->selected_categories);
-		break;
 	default:
 		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, id, pspec);
 	}
@@ -75,6 +70,8 @@ static void app_list_finalize(GObject *object)
 	g_clear_object(&self->sorter);
 	g_clear_object(&self->filter);
 	g_clear_object(&self->store);
+	g_clear_object(&self->menus);
+	g_hash_table_unref(self->selected_menus);
 	g_strfreev(self->words);
 	g_free(self->error);
 	G_OBJECT_CLASS(app_list_parent_class)->finalize(object);
@@ -91,12 +88,10 @@ static void app_list_class_init(AppListClass *klass)
 	properties[PROP_STATE] = g_param_spec_uint("state", NULL, NULL, 0, APP_LIST_NO_MATCH,
 	                                           APP_LIST_LOADING, flags);
 	properties[PROP_ERROR] = g_param_spec_string("error", NULL, NULL, NULL, flags);
-	properties[PROP_AVAILABLE_CATEGORIES] =
-		g_param_spec_uint("available-categories", NULL, NULL, 0, G_MAXUINT32, 0, flags);
-	properties[PROP_SELECTED_CATEGORIES] =
-		g_param_spec_uint("selected-categories", NULL, NULL, 0, G_MAXUINT32, 0, flags);
 	g_object_class_install_properties(object_class, N_PROPS, properties);
 
+	signals[SIGNAL_SELECTION_CHANGED] = g_signal_new("selection-changed", APP_TYPE_LIST, G_SIGNAL_RUN_LAST,
+	                                                 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
 	signals[SIGNAL_LAUNCH_FINISHED] = g_signal_new("launch-finished", APP_TYPE_LIST, G_SIGNAL_RUN_LAST, 0,
 	                                               NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_BOOLEAN);
 }
@@ -108,16 +103,25 @@ static gboolean filter_item(gpointer object, gpointer user_data)
 
 	if (!app_item_matches(item))
 		return FALSE;
-	if (self->selected_categories == 0)
+	if (g_hash_table_size(self->selected_menus) == 0)
 		return TRUE;
 
-	CategoryMask common = app_item_get_categories(item) & self->selected_categories;
-	return self->match_all ? common == self->selected_categories : common != 0;
+	GHashTableIter iter;
+	gpointer menu;
+	g_hash_table_iter_init(&iter, self->selected_menus);
+	while (g_hash_table_iter_next(&iter, &menu, NULL)) {
+		bool found = app_menu_contains(menu, app_item_get_entry(item));
+		if (found != self->match_all)
+			return found;
+	}
+	return self->match_all;
 }
 
 static void app_list_init(AppList *self)
 {
 	self->store = g_list_store_new(APP_TYPE_ITEM);
+	self->menus = g_list_store_new(APP_TYPE_MENU);
+	self->selected_menus = g_hash_table_new_full(NULL, NULL, g_object_unref, NULL);
 	self->filter = GTK_FILTER(gtk_custom_filter_new(filter_item, self, NULL));
 	self->sorter = GTK_SORTER(gtk_custom_sorter_new(app_item_compare, NULL, NULL));
 	self->words = g_new0(char *, 1);
@@ -158,45 +162,52 @@ static void set_error(AppList *self, const char *message)
 		g_object_notify_by_pspec(G_OBJECT(self), properties[PROP_ERROR]);
 }
 
-void app_list_set_entries(AppList *self, const GPtrArray *entries)
+static void selection_changed(AppList *self)
 {
-	g_return_if_fail(APP_IS_LIST(self) && entries != NULL);
+	gtk_filter_changed(self->filter, GTK_FILTER_CHANGE_DIFFERENT);
+	update_state(self);
+	g_signal_emit(self, signals[SIGNAL_SELECTION_CHANGED], 0);
+}
+
+void app_list_set_content(AppList *self, const GPtrArray *entries, const GPtrArray *menus)
+{
+	g_return_if_fail(APP_IS_LIST(self) && entries != NULL && menus != NULL);
 
 	g_autoptr(GPtrArray) items = g_ptr_array_new_with_free_func(g_object_unref);
-	CategoryMask available = 0;
-
 	for (size_t i = 0; i < entries->len; i++) {
 		AppItem *item = app_item_new(g_ptr_array_index(entries, i));
-		/* The user may have typed before discovery finished. */
+		/* The user may have typed before the applications were found. */
 		app_item_update_score(item, (const char *const *)self->words);
-		available |= app_item_get_categories(item);
 		g_ptr_array_add(items, item);
 	}
 
-	guint n_old = g_list_model_get_n_items(G_LIST_MODEL(self->store));
-	g_list_store_splice(self->store, 0, n_old, items->pdata, items->len);
+	/* The old menus know nothing about the new applications. */
+	bool had_selection = g_hash_table_size(self->selected_menus) > 0;
+	g_hash_table_remove_all(self->selected_menus);
+	g_list_store_splice(self->store, 0, g_list_model_get_n_items(G_LIST_MODEL(self->store)), items->pdata,
+	                    items->len);
+	g_list_store_splice(self->menus, 0, g_list_model_get_n_items(G_LIST_MODEL(self->menus)), menus->pdata,
+	                    menus->len);
 
 	self->loading = false;
-	if (available != self->available_categories) {
-		self->available_categories = available;
-		g_object_notify_by_pspec(G_OBJECT(self), properties[PROP_AVAILABLE_CATEGORIES]);
-	}
+	if (had_selection)
+		selection_changed(self);
 	update_state(self);
 }
 
-static void on_discovered(GObject *source, GAsyncResult *result, gpointer user_data)
+static void on_loaded(GObject *source, GAsyncResult *result, gpointer user_data)
 {
 	g_autoptr(AppList) self = user_data;
 	g_autoptr(GError) problem = NULL;
 	(void)source;
 
-	g_autoptr(GPtrArray) entries = discovery_run_finish(result, &problem);
+	g_autoptr(Catalog) catalog = catalog_load_finish(result, &problem);
 	if (problem != NULL) {
 		g_warning("%s", problem->message);
 		set_error(self, problem->message);
 	}
-	if (entries != NULL)
-		app_list_set_entries(self, entries);
+	if (catalog != NULL)
+		app_list_set_content(self, catalog->entries, catalog->menus);
 }
 
 void app_list_load(AppList *self)
@@ -205,7 +216,7 @@ void app_list_load(AppList *self)
 
 	self->loading = true;
 	update_state(self);
-	discovery_run_async(NULL, on_discovered, g_object_ref(self));
+	catalog_load_async(NULL, on_loaded, g_object_ref(self));
 }
 
 GListModel *app_list_get_items(AppList *self)
@@ -223,14 +234,15 @@ const char *app_list_get_error(AppList *self)
 	return self->error;
 }
 
-CategoryMask app_list_get_available_categories(AppList *self)
+GListModel *app_list_get_menus(AppList *self)
 {
-	return self->available_categories;
+	return G_LIST_MODEL(self->menus);
 }
 
-CategoryMask app_list_get_categories(AppList *self)
+bool app_list_is_selected(AppList *self, AppMenu *menu)
 {
-	return self->selected_categories;
+	return menu != NULL ? g_hash_table_contains(self->selected_menus, menu)
+	                    : g_hash_table_size(self->selected_menus) == 0;
 }
 
 static char **split_query(const char *query)
@@ -266,24 +278,24 @@ void app_list_set_query(AppList *self, const char *query)
 	update_state(self);
 }
 
-void app_list_set_categories(AppList *self, CategoryMask categories)
+void app_list_pick_menu(AppList *self, AppMenu *menu, bool combine)
 {
-	g_return_if_fail(APP_IS_LIST(self));
+	g_return_if_fail(APP_IS_LIST(self) && (menu == NULL || APP_IS_MENU(menu)));
 
-	if (categories == self->selected_categories)
-		return;
-	self->selected_categories = categories;
-	gtk_filter_changed(self->filter, GTK_FILTER_CHANGE_DIFFERENT);
-	update_state(self);
-	g_object_notify_by_pspec(G_OBJECT(self), properties[PROP_SELECTED_CATEGORIES]);
-}
-
-void app_list_pick_category(AppList *self, CategoryMask category, bool combine)
-{
-	g_return_if_fail(APP_IS_LIST(self));
-
-	/* Combining with an empty mask leaves the selection as it is. */
-	app_list_set_categories(self, combine ? self->selected_categories ^ category : category);
+	if (combine) {
+		if (menu == NULL)
+			return;
+		if (!g_hash_table_remove(self->selected_menus, menu))
+			g_hash_table_add(self->selected_menus, g_object_ref(menu));
+	} else {
+		guint n_wanted = menu != NULL ? 1 : 0;
+		if (g_hash_table_size(self->selected_menus) == n_wanted && app_list_is_selected(self, menu))
+			return;
+		g_hash_table_remove_all(self->selected_menus);
+		if (menu != NULL)
+			g_hash_table_add(self->selected_menus, g_object_ref(menu));
+	}
+	selection_changed(self);
 }
 
 void app_list_set_match_all(AppList *self, bool match_all)
@@ -306,7 +318,7 @@ static void on_launched(GObject *source, GAsyncResult *result, gpointer user_dat
 	bool ok = launch_entry_finish(result, &error);
 	self->launching = false;
 	if (!ok) {
-		g_autofree char *message = g_strdup_printf("Cannot launch %s: %s", name, error->message);
+		g_autofree char *message = g_strdup_printf(_("Cannot launch %s: %s"), name, error->message);
 		g_warning("%s", message);
 		set_error(self, message);
 	}

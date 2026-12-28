@@ -6,8 +6,6 @@
 
 #pragma once
 
-#include "model/category.h"
-
 #include <glib-object.h>
 #include <stdbool.h>
 
@@ -23,8 +21,8 @@ typedef struct {
 	const char *generic_name;    /* optional */
 	const char *comment;         /* optional */
 	const char *icon;            /* optional */
-	const char *const *keywords; /* optional */
-	CategoryMask categories;
+	const char *const *keywords;   /* optional */
+	const char *const *categories; /* optional */
 	EntryScope scope;
 	EntryOrigin origin;
 	bool terminal;
@@ -44,7 +42,9 @@ const char *desktop_entry_get_generic_name(DesktopEntry *self);
 const char *desktop_entry_get_comment(DesktopEntry *self);
 const char *desktop_entry_get_icon(DesktopEntry *self);
 const char *const *desktop_entry_get_keywords(DesktopEntry *self); /* never NULL */
-CategoryMask desktop_entry_get_categories(DesktopEntry *self);
+/* All categories in the file, registered or not; never NULL. */
+const char *const *desktop_entry_get_categories(DesktopEntry *self);
+bool desktop_entry_has_category(DesktopEntry *self, const char *category);
 EntryScope desktop_entry_get_scope(DesktopEntry *self);
 EntryOrigin desktop_entry_get_origin(DesktopEntry *self);
 bool desktop_entry_get_terminal(DesktopEntry *self);

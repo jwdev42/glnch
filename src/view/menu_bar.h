@@ -10,8 +10,8 @@
 
 #include <gtk/gtk.h>
 
-/* The sidebar: one toggle per category and the switch between any and all. */
-#define CATEGORY_TYPE_BAR (category_bar_get_type())
-G_DECLARE_FINAL_TYPE(CategoryBar, category_bar, CATEGORY, BAR, GtkBox)
+/* The sidebar: one toggle per menu, indented like a tree, and the switch between any and all. */
+#define MENU_TYPE_BAR (menu_bar_get_type())
+G_DECLARE_FINAL_TYPE(MenuBar, menu_bar, MENU, BAR, GtkBox)
 
-GtkWidget *category_bar_new(AppList *apps);
+GtkWidget *menu_bar_new(AppList *apps);

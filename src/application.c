@@ -10,6 +10,7 @@
 #include "model/launch.h"
 #include "view/window.h"
 
+#include <glib/gi18n.h>
 #include <stdlib.h>
 
 enum { DEFAULT_GRID_SIZE = 4, MAX_GRID_SIZE = 32 };
@@ -25,13 +26,13 @@ struct _LauncherApplication {
 G_DEFINE_FINAL_TYPE(LauncherApplication, launcher_application, GTK_TYPE_APPLICATION)
 
 static const GOptionEntry options[] = {
-	{ "logfile", 0, 0, G_OPTION_ARG_FILENAME, NULL, "Append log messages to FILE instead of stderr",
-	  "FILE" },
+	{ "logfile", 0, 0, G_OPTION_ARG_FILENAME, NULL, N_("Append log messages to FILE instead of stderr"),
+	  N_("FILE") },
 	{ "loglevel", 0, 0, G_OPTION_ARG_STRING, NULL,
-	  "Least severe level to log: error, critical, warning, message (default), info, debug", "LEVEL" },
+	  N_("Least severe level to log: error, critical, warning, message (default), info, debug"), N_("LEVEL") },
 	/* Strings, because GApplication drops integer options that are 0. */
-	{ "grid-columns", 0, 0, G_OPTION_ARG_STRING, NULL, "Columns of the grid, 1 to 32 (default: 4)", "N" },
-	{ "grid-rows", 0, 0, G_OPTION_ARG_STRING, NULL, "Visible rows of the grid, 1 to 32 (default: 4)", "N" },
+	{ "grid-columns", 0, 0, G_OPTION_ARG_STRING, NULL, N_("Columns of the grid, 1 to 32 (default: 4)"), N_("N") },
+	{ "grid-rows", 0, 0, G_OPTION_ARG_STRING, NULL, N_("Visible rows of the grid, 1 to 32 (default: 4)"), N_("N") },
 	G_OPTION_ENTRY_NULL,
 };
 
@@ -65,7 +66,7 @@ static gint handle_local_options(GApplication *application, GVariantDict *values
 	g_variant_dict_lookup(values, "loglevel", "&s", &level_name);
 
 	if (level_name != NULL && !log_parse_level(level_name, &level)) {
-		g_printerr("glnch: unknown log level \"%s\"\n", level_name);
+		g_printerr(_("glnch: unknown log level \"%s\"\n"), level_name);
 		return EXIT_FAILURE;
 	}
 	if (!parse_grid_size(values, "grid-columns", &self->grid_columns) ||
@@ -126,7 +127,10 @@ static void launcher_application_init(LauncherApplication *self)
 {
 	self->grid_columns = DEFAULT_GRID_SIZE;
 	self->grid_rows = DEFAULT_GRID_SIZE;
-	g_application_add_main_option_entries(G_APPLICATION(self), options);
+	/* GApplication would not translate the descriptions itself. */
+	for (const GOptionEntry *p = options; p->long_name != NULL; p++)
+		g_application_add_main_option(G_APPLICATION(self), p->long_name, p->short_name, (GOptionFlags)p->flags,
+		                              p->arg, _(p->description), _(p->arg_description));
 }
 
 LauncherApplication *launcher_application_new(void)

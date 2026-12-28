@@ -10,6 +10,7 @@
 
 #include <errno.h>
 #include <gio/gdesktopappinfo.h>
+#include <glib/gi18n.h>
 #include <glib/gstdio.h>
 
 bool launch_set_directory(const char *path, GError **error)
@@ -31,7 +32,7 @@ char *launch_terminal_exec(const char *terminal, const char *exec, GError **erro
 
 	g_auto(GStrv) argv = NULL;
 	if (!g_shell_parse_argv(terminal, NULL, &argv, error)) {
-		g_prefix_error_literal(error, "$TERMINAL is invalid: ");
+		g_prefix_error_literal(error, _("$TERMINAL is invalid: "));
 		return NULL;
 	}
 
@@ -69,7 +70,7 @@ static GDesktopAppInfo *load_in_terminal(const char *path, const char *terminal,
 	GDesktopAppInfo *info = g_desktop_app_info_new_from_keyfile(file);
 	if (info == NULL)
 		g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND,
-		            "The terminal \"%s\" from $TERMINAL cannot be started", terminal);
+		            _("The terminal \"%s\" from $TERMINAL cannot be started"), terminal);
 	return info;
 }
 
@@ -84,7 +85,7 @@ static GDesktopAppInfo *load_app_info(DesktopEntry *entry, GError **error)
 	GDesktopAppInfo *info = g_desktop_app_info_new_from_filename(path);
 	if (info == NULL)
 		g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND,
-		            "\"%s\" is no longer a valid application", path);
+		            _("\"%s\" is no longer a valid application"), path);
 	return info;
 }
 

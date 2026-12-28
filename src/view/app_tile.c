@@ -6,6 +6,8 @@
 
 #include "view/app_tile.h"
 
+#include <glib/gi18n.h>
+
 static const char fallback_icon[] = "application-x-executable";
 
 struct _AppTile {
@@ -99,11 +101,11 @@ void app_tile_set_item(AppTile *self, AppItem *item)
 	gtk_widget_set_tooltip_text(GTK_WIDGET(self), tooltip != NULL ? tooltip : name);
 
 	if (app_item_is_user(item))
-		set_badge(self->scope, "User", "Installed for the current user only", "tag-user");
+		set_badge(self->scope, _("User"), _("Installed for the current user only"), "tag-user");
 	else
-		set_badge(self->scope, "Global", "Installed for all users", "tag-global");
+		set_badge(self->scope, _("Global"), _("Installed for all users"), "tag-global");
 	if (app_item_is_flatpak(item))
-		set_badge(self->origin, "Flatpak", "Installed through Flatpak", "tag-flatpak");
+		set_badge(self->origin, _("Flatpak"), _("Installed through Flatpak"), "tag-flatpak");
 	else
-		set_badge(self->origin, "Native", "Installed natively", "tag-native");
+		set_badge(self->origin, _("Native"), _("Installed natively"), "tag-native");
 }

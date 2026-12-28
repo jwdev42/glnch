@@ -1,0 +1,328 @@
+# glnch - GTK based application launcher
+# SPDX-FileCopyrightText: Copyright (c) 2026 Joerg Walter
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: glnch\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 12:46+0100\n"
+"PO-Revision-Date: 2026-12-28 12:40+0100\n"
+"Last-Translator: \n"
+"Language-Team: German\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/application.c:29
+msgid "Append log messages to FILE instead of stderr"
+msgstr "Meldungen an DATEI anhängen, statt sie auf stderr auszugeben"
+
+#: src/application.c:30
+msgid "FILE"
+msgstr "DATEI"
+
+#: src/application.c:32
+msgid ""
+"Least severe level to log: error, critical, warning, message (default), "
+"info, debug"
+msgstr ""
+"Niedrigste Stufe, die protokolliert wird: error, critical, warning, message "
+"(Vorgabe), info, debug"
+
+#: src/application.c:32
+msgid "LEVEL"
+msgstr "STUFE"
+
+#: src/application.c:34
+msgid "Columns of the grid, 1 to 32 (default: 4)"
+msgstr "Spalten des Rasters, 1 bis 32 (Vorgabe: 4)"
+
+#: src/application.c:34 src/application.c:35
+msgid "N"
+msgstr "N"
+
+#: src/application.c:35
+msgid "Visible rows of the grid, 1 to 32 (default: 4)"
+msgstr "Sichtbare Zeilen des Rasters, 1 bis 32 (Vorgabe: 4)"
+
+#: src/application.c:69
+#, c-format
+msgid "glnch: unknown log level \"%s\"\n"
+msgstr "glnch: unbekannte Protokollstufe »%s«\n"
+
+#: src/common/log.c:76
+#, c-format
+msgid "Cannot open log file \"%s\": %s"
+msgstr "Protokolldatei »%s« kann nicht geöffnet werden: %s"
+
+#: src/common/read_file.c:33
+msgid "Cannot open file"
+msgstr "Datei kann nicht geöffnet werden"
+
+#: src/common/read_file.c:37
+msgid "Cannot inspect file"
+msgstr "Datei kann nicht untersucht werden"
+
+#: src/common/read_file.c:41
+msgid "Not a regular file"
+msgstr "Keine reguläre Datei"
+
+#: src/common/read_file.c:45
+msgid "File is too large"
+msgstr "Datei ist zu groß"
+
+#: src/common/read_file.c:57
+msgid "Cannot read file"
+msgstr "Datei kann nicht gelesen werden"
+
+#: src/model/data_dirs.c:102
+#, c-format
+msgid "$XDG_DATA_DIRS is misconfigured, \"%s\" is not an absolute path"
+msgstr "$XDG_DATA_DIRS ist falsch eingestellt, »%s« ist kein absoluter Pfad"
+
+#: src/model/data_dirs.c:105
+msgid ""
+"$XDG_DATA_DIRS is misconfigured, none of its directories contains "
+"applications"
+msgstr ""
+"$XDG_DATA_DIRS ist falsch eingestellt, keines der Verzeichnisse enthält "
+"Anwendungen"
+
+#: src/model/launch.c:35
+msgid "$TERMINAL is invalid: "
+msgstr "$TERMINAL ist ungültig: "
+
+#: src/model/launch.c:73
+#, c-format
+msgid "The terminal \"%s\" from $TERMINAL cannot be started"
+msgstr "Das Terminal »%s« aus $TERMINAL kann nicht gestartet werden"
+
+#: src/model/launch.c:88
+#, c-format
+msgid "\"%s\" is no longer a valid application"
+msgstr "»%s« ist keine gültige Anwendung mehr"
+
+#: src/model/virtual_menu.c:17
+msgctxt "menu"
+msgid "Multimedia"
+msgstr "Multimedia"
+
+#: src/model/virtual_menu.c:18
+msgctxt "menu"
+msgid "Audio"
+msgstr "Audio"
+
+#: src/model/virtual_menu.c:19
+msgctxt "menu"
+msgid "Video"
+msgstr "Video"
+
+#: src/model/virtual_menu.c:20
+msgctxt "menu"
+msgid "Development"
+msgstr "Entwicklung"
+
+#: src/model/virtual_menu.c:21
+msgctxt "menu"
+msgid "Education"
+msgstr "Bildung"
+
+#: src/model/virtual_menu.c:22
+msgctxt "menu"
+msgid "Games"
+msgstr "Spiele"
+
+#: src/model/virtual_menu.c:23
+msgctxt "menu"
+msgid "Graphics"
+msgstr "Grafik"
+
+#: src/model/virtual_menu.c:24
+msgctxt "menu"
+msgid "Health & Fitness"
+msgstr "Gesundheit & Fitness"
+
+#: src/model/virtual_menu.c:25
+msgctxt "menu"
+msgid "Network"
+msgstr "Netzwerk"
+
+#: src/model/virtual_menu.c:26
+msgctxt "menu"
+msgid "Office"
+msgstr "Büro"
+
+#: src/model/virtual_menu.c:27
+msgctxt "menu"
+msgid "Science"
+msgstr "Wissenschaft"
+
+#: src/model/virtual_menu.c:28
+msgctxt "menu"
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: src/model/virtual_menu.c:29
+msgctxt "menu"
+msgid "System"
+msgstr "System"
+
+#: src/model/virtual_menu.c:30
+msgctxt "menu"
+msgid "Utilities"
+msgstr "Hilfsprogramme"
+
+#: src/model/virtual_menu.c:35
+msgctxt "menu"
+msgid "Accessories"
+msgstr "Zubehör"
+
+#: src/model/virtual_menu.c:36
+msgctxt "menu"
+msgid "Administration"
+msgstr "Systemverwaltung"
+
+#: src/model/virtual_menu.c:37
+msgctxt "menu"
+msgid "Applications"
+msgstr "Anwendungen"
+
+#: src/model/virtual_menu.c:38
+msgctxt "menu"
+msgid "Internet"
+msgstr "Internet"
+
+#: src/model/virtual_menu.c:39
+msgctxt "menu"
+msgid "Lost & Found"
+msgstr "Nicht zugeordnet"
+
+#: src/model/virtual_menu.c:40
+msgctxt "menu"
+msgid "Other"
+msgstr "Sonstige"
+
+#: src/model/virtual_menu.c:41
+msgctxt "menu"
+msgid "Preferences"
+msgstr "Einstellungen"
+
+#: src/model/virtual_menu.c:42
+msgctxt "menu"
+msgid "Programming"
+msgstr "Programmierung"
+
+#: src/model/virtual_menu.c:43
+msgctxt "menu"
+msgid "Sound & Video"
+msgstr "Audio & Video"
+
+#: src/model/virtual_menu.c:44
+msgctxt "menu"
+msgid "System Tools"
+msgstr "Systemwerkzeuge"
+
+#: src/model/virtual_menu.c:45
+msgctxt "menu"
+msgid "Universal Access"
+msgstr "Barrierefreiheit"
+
+#: src/view/app_tile.c:104
+msgid "User"
+msgstr "Benutzer"
+
+#: src/view/app_tile.c:104
+msgid "Installed for the current user only"
+msgstr "Nur für den aktuellen Benutzer installiert"
+
+#: src/view/app_tile.c:106
+msgid "Global"
+msgstr "Global"
+
+#: src/view/app_tile.c:106
+msgid "Installed for all users"
+msgstr "Für alle Benutzer installiert"
+
+#: src/view/app_tile.c:108
+msgid "Flatpak"
+msgstr "Flatpak"
+
+#: src/view/app_tile.c:108
+msgid "Installed through Flatpak"
+msgstr "Über Flatpak installiert"
+
+#: src/view/app_tile.c:110
+msgid "Native"
+msgstr "Nativ"
+
+#: src/view/app_tile.c:110
+msgid "Installed natively"
+msgstr "Nativ installiert"
+
+#: src/view/menu_bar.c:122
+msgid "Any"
+msgstr "Eines"
+
+#: src/view/menu_bar.c:123
+msgid "Every"
+msgstr "Alle"
+
+#: src/view/menu_bar.c:127
+msgid "Show applications in any selected menu"
+msgstr "Anwendungen zeigen, die in mindestens einem der gewählten Menüs sind"
+
+#: src/view/menu_bar.c:128
+msgid "Show applications in every selected menu"
+msgstr "Anwendungen zeigen, die in allen gewählten Menüs sind"
+
+#: src/view/menu_bar.c:178
+msgid "Shift+click to combine menus"
+msgstr "Umschalt+Klick, um Menüs zu kombinieren"
+
+#: src/view/menu_bar.c:189
+msgid "All"
+msgstr "Alles"
+
+#: src/view_model/app_list.c:321
+#, c-format
+msgid "Cannot launch %s: %s"
+msgstr "%s kann nicht gestartet werden: %s"
+
+#: src/view/window.c:167
+#, c-format
+msgid "%s, installed for you through Flatpak"
+msgstr "%s, für Sie über Flatpak installiert"
+
+#: src/view/window.c:168
+#, c-format
+msgid "%s, installed for you natively"
+msgstr "%s, für Sie nativ installiert"
+
+#: src/view/window.c:170
+#, c-format
+msgid "%s, installed for all users through Flatpak"
+msgstr "%s, für alle Benutzer über Flatpak installiert"
+
+#: src/view/window.c:171
+#, c-format
+msgid "%s, installed for all users natively"
+msgstr "%s, für alle Benutzer nativ installiert"
+
+#: src/view/window.c:194
+msgid "Looking for applications…"
+msgstr "Anwendungen werden gesucht …"
+
+#: src/view/window.c:197
+msgid "No applications found"
+msgstr "Keine Anwendungen gefunden"
+
+#: src/view/window.c:200
+msgid "No matching applications"
+msgstr "Keine passenden Anwendungen"
+
+#: src/view/window.c:322
+msgid "Type to search"
+msgstr "Tippen, um zu suchen"

@@ -8,47 +8,67 @@
 
 #include "support.h"
 
-static CategoryMask mask(const char *a, const char *b)
-{
-	const char *names[] = { a, b, NULL };
-	return category_mask_from_names(names);
-}
+typedef struct {
+	AppList *apps;
+	/* Owned by the list. */
+	AppMenu *games;
+	AppMenu *network;
+	AppMenu *office;
+} Fixture;
 
-static void add(GPtrArray *entries, const char *name, const char *comment, const char *keyword,
-                CategoryMask categories)
+static DesktopEntry *add(GPtrArray *entries, const char *name, const char *comment, const char *keyword)
 {
 	const char *keywords[] = { keyword, NULL };
-	g_ptr_array_add(entries, desktop_entry_new(&(DesktopEntryInfo){
+	DesktopEntry *entry = desktop_entry_new(&(DesktopEntryInfo){
 		.id = name, .path = "/nonexistent/a.desktop", .name = name, .comment = comment,
-		.keywords = keywords, .categories = categories,
-	}));
+		.keywords = keywords,
+	});
+	g_ptr_array_add(entries, entry);
+	return entry;
 }
 
-static GPtrArray *create_entries(void)
+static AppMenu *add_menu(GPtrArray *menus, const char *name, DesktopEntry *a, DesktopEntry *b)
 {
-	GPtrArray *entries = g_ptr_array_new_with_free_func(g_object_unref);
+	g_autoptr(GHashTable) entries = g_hash_table_new(NULL, NULL);
 
-	add(entries, "Übersetzer", "Translate text", "language", mask("Office", NULL));
-	add(entries, "Chess", "Play online", "board", mask("Game", "Network"));
-	add(entries, "Browser", "Visit pages", "web", mask("Network", NULL));
-	add(entries, "Mines", NULL, "bomb", mask("Game", NULL));
-	add(entries, "Plain", "Belongs nowhere", NULL, 0);
-	return entries;
+	g_hash_table_add(entries, a);
+	g_hash_table_add(entries, b);
+	AppMenu *menu = app_menu_new(name, 0, entries);
+	g_ptr_array_add(menus, menu);
+	return menu;
+}
+
+static void fill(Fixture *fixture)
+{
+	g_autoptr(GPtrArray) entries = g_ptr_array_new_with_free_func(g_object_unref);
+	g_autoptr(GPtrArray) menus = g_ptr_array_new_with_free_func(g_object_unref);
+
+	DesktopEntry *translator = add(entries, "Übersetzer", "Translate text", "language");
+	DesktopEntry *chess = add(entries, "Chess", "Play online", "board");
+	DesktopEntry *browser = add(entries, "Browser", "Visit pages", "web");
+	DesktopEntry *mines = add(entries, "Mines", NULL, "bomb");
+	add(entries, "Plain", "Belongs nowhere", NULL);
+	fixture->games = add_menu(menus, "Games", chess, mines);
+	fixture->network = add_menu(menus, "Network", chess, browser);
+	fixture->office = add_menu(menus, "Office", translator, translator);
+	app_list_set_content(fixture->apps, entries, menus);
 }
 
 static int set_up(void **state)
 {
-	g_autoptr(GPtrArray) entries = create_entries();
-	AppList *apps = app_list_new();
+	Fixture *fixture = g_new0(Fixture, 1);
 
-	app_list_set_entries(apps, entries);
-	*state = apps;
+	fixture->apps = app_list_new();
+	fill(fixture);
+	*state = fixture;
 	return 0;
 }
 
 static int tear_down(void **state)
 {
-	g_object_unref(*state);
+	Fixture *fixture = *state;
+	g_object_unref(fixture->apps);
+	g_free(fixture);
 	return 0;
 }
 
@@ -65,74 +85,82 @@ static void check_items(AppList *apps, const char *expected)
 	assert_string_equal(actual, expected);
 }
 
-static void filters_by_category(void **state)
+static void filters_by_menu(void **state)
 {
-	AppList *apps = *state;
+	const Fixture *fixture = *state;
+	AppList *apps = fixture->apps;
 
-	assert_int_equal(app_list_get_available_categories(apps), mask("Game", "Network") | mask("Office", NULL));
-	app_list_set_categories(apps, mask("Game", "Network"));
+	assert_int_equal(g_list_model_get_n_items(app_list_get_menus(apps)), 3);
+	app_list_pick_menu(apps, fixture->games, false);
+	check_items(apps, "Chess Mines");
+	app_list_pick_menu(apps, fixture->network, true);
 	check_items(apps, "Browser Chess Mines");
 	app_list_set_match_all(apps, true);
 	check_items(apps, "Chess");
-	app_list_set_categories(apps, mask("Game", NULL));
-	check_items(apps, "Chess Mines");
-	app_list_set_categories(apps, mask("Office", "Game"));
+	app_list_pick_menu(apps, fixture->office, true);
 	check_items(apps, "");
 	assert_int_equal(app_list_get_state(apps), APP_LIST_NO_MATCH);
-	app_list_set_categories(apps, 0);
+	app_list_pick_menu(apps, NULL, false);
 	assert_int_equal(g_list_model_get_n_items(app_list_get_items(apps)), 5);
 	assert_int_equal(app_list_get_state(apps), APP_LIST_READY);
 }
 
-static void count_notification(uint32_t *count)
+static void count_signal(uint32_t *count)
 {
 	(*count)++;
 }
 
-static void picks_categories(void **state)
+static void picks_menus(void **state)
 {
-	AppList *apps = *state;
-	const CategoryMask game = mask("Game", NULL);
-	const CategoryMask network = mask("Network", NULL);
+	const Fixture *fixture = *state;
+	AppList *apps = fixture->apps;
 	uint32_t n_changes = 0;
 
-	g_signal_connect_swapped(apps, "notify::selected-categories", G_CALLBACK(count_notification),
-	                         &n_changes);
+	g_signal_connect_swapped(apps, "selection-changed", G_CALLBACK(count_signal), &n_changes);
 
 	/* All applications by default; combining with "all" does nothing. */
-	assert_int_equal(app_list_get_categories(apps), 0);
-	app_list_pick_category(apps, 0, true);
-	assert_int_equal(app_list_get_categories(apps), 0);
+	assert_true(app_list_is_selected(apps, NULL));
+	app_list_pick_menu(apps, NULL, true);
+	app_list_pick_menu(apps, NULL, false);
+	assert_true(app_list_is_selected(apps, NULL));
 	assert_int_equal(n_changes, 0);
 
 	/* A plain pick replaces the selection, and repeating it changes nothing. */
-	app_list_pick_category(apps, game, false);
-	app_list_pick_category(apps, network, false);
-	app_list_pick_category(apps, network, false);
-	assert_int_equal(app_list_get_categories(apps), network);
+	app_list_pick_menu(apps, fixture->games, false);
+	app_list_pick_menu(apps, fixture->network, false);
+	app_list_pick_menu(apps, fixture->network, false);
+	assert_true(app_list_is_selected(apps, fixture->network));
+	assert_false(app_list_is_selected(apps, fixture->games));
+	assert_false(app_list_is_selected(apps, NULL));
 	assert_int_equal(n_changes, 2);
 
-	app_list_pick_category(apps, game, true);
-	assert_int_equal(app_list_get_categories(apps), game | network);
-	check_items(apps, "Browser Chess Mines");
-	app_list_pick_category(apps, 0, true);
-	assert_int_equal(app_list_get_categories(apps), game | network);
-	app_list_pick_category(apps, game, false);
-	assert_int_equal(app_list_get_categories(apps), game);
+	app_list_pick_menu(apps, fixture->games, true);
+	app_list_pick_menu(apps, NULL, true);
+	assert_true(app_list_is_selected(apps, fixture->network));
+	assert_true(app_list_is_selected(apps, fixture->games));
+	app_list_pick_menu(apps, fixture->games, false);
+	assert_false(app_list_is_selected(apps, fixture->network));
 
 	/* Removing the last one leads back to all applications. */
-	app_list_pick_category(apps, game, true);
-	assert_int_equal(app_list_get_categories(apps), 0);
-	app_list_pick_category(apps, game, true);
-	app_list_pick_category(apps, network, true);
-	app_list_pick_category(apps, 0, false);
-	assert_int_equal(app_list_get_categories(apps), 0);
+	app_list_pick_menu(apps, fixture->games, true);
+	assert_true(app_list_is_selected(apps, NULL));
 	assert_int_equal(g_list_model_get_n_items(app_list_get_items(apps)), 5);
+}
+
+static void new_content_resets_the_selection(void **state)
+{
+	Fixture *fixture = *state;
+
+	app_list_pick_menu(fixture->apps, fixture->games, false);
+	fill(fixture);
+	assert_true(app_list_is_selected(fixture->apps, NULL));
+	assert_int_equal(g_list_model_get_n_items(app_list_get_items(fixture->apps)), 5);
+	assert_int_equal(g_list_model_get_n_items(app_list_get_menus(fixture->apps)), 3);
 }
 
 static void searches(void **state)
 {
-	AppList *apps = *state;
+	AppList *apps = ((const Fixture *)*state)->apps;
 
 	app_list_set_query(apps, "uber");
 	check_items(apps, "Übersetzer");
@@ -149,12 +177,12 @@ static void searches(void **state)
 	check_items(apps, "Plain Chess");
 }
 
-static void combines_search_and_category(void **state)
+static void combines_search_and_menu(void **state)
 {
-	AppList *apps = *state;
+	AppList *apps = ((const Fixture *)*state)->apps;
 
 	app_list_set_query(apps, "s");
-	app_list_set_categories(apps, mask("Network", NULL));
+	app_list_pick_menu(apps, ((const Fixture *)*state)->network, false);
 	check_items(apps, "Chess Browser"); /* the shorter name rates higher */
 	app_list_set_query(apps, "mines");
 	check_items(apps, "");
@@ -164,16 +192,16 @@ static void reports_states(void **state)
 {
 	g_autoptr(AppList) apps = app_list_new();
 	g_autoptr(GPtrArray) none = g_ptr_array_new();
-	g_autoptr(GPtrArray) entries = create_entries();
+	Fixture fixture = { .apps = apps };
 	(void)state;
 
 	assert_int_equal(app_list_get_state(apps), APP_LIST_LOADING);
 	/* Typed before discovery has finished. */
 	app_list_set_query(apps, "mines");
 	assert_int_equal(app_list_get_state(apps), APP_LIST_LOADING);
-	app_list_set_entries(apps, entries);
+	fill(&fixture);
 	check_items(apps, "Mines");
-	app_list_set_entries(apps, none);
+	app_list_set_content(apps, none, none);
 	assert_int_equal(app_list_get_state(apps), APP_LIST_NO_APPS);
 }
 
@@ -186,7 +214,7 @@ static void on_finished(AppList *apps, gboolean ok, gpointer user_data)
 
 static void reports_failed_launch(void **state)
 {
-	AppList *apps = *state;
+	AppList *apps = ((const Fixture *)*state)->apps;
 	int32_t outcome = -1;
 	g_autoptr(AppItem) item = g_list_model_get_item(app_list_get_items(apps), 0);
 
@@ -205,10 +233,11 @@ static void reports_failed_launch(void **state)
 int main(void)
 {
 	const struct CMUnitTest tests[] = {
-		cmocka_unit_test_setup_teardown(filters_by_category, set_up, tear_down),
-		cmocka_unit_test_setup_teardown(picks_categories, set_up, tear_down),
+		cmocka_unit_test_setup_teardown(filters_by_menu, set_up, tear_down),
+		cmocka_unit_test_setup_teardown(picks_menus, set_up, tear_down),
+		cmocka_unit_test_setup_teardown(new_content_resets_the_selection, set_up, tear_down),
 		cmocka_unit_test_setup_teardown(searches, set_up, tear_down),
-		cmocka_unit_test_setup_teardown(combines_search_and_category, set_up, tear_down),
+		cmocka_unit_test_setup_teardown(combines_search_and_menu, set_up, tear_down),
 		cmocka_unit_test(reports_states),
 		cmocka_unit_test_setup_teardown(reports_failed_launch, set_up, tear_down),
 	};

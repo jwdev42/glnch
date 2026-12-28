@@ -8,6 +8,7 @@
 
 #include <errno.h>
 #include <gio/gio.h>
+#include <glib/gi18n.h>
 #include <glib/gstdio.h>
 #include <unistd.h>
 
@@ -26,6 +27,7 @@ void data_root_free(DataRoot *root)
 	if (root == NULL)
 		return;
 	g_free(root->path);
+	g_free(root->prefix);
 	g_free(root);
 }
 
@@ -38,6 +40,15 @@ static bool is_inside(const char *path, const char *directory)
 	return length > 1 && g_str_has_prefix(path, canonical) && path[length] == '/';
 }
 
+DataRoot *data_root_new_for_path(const char *path, const char *home)
+{
+	g_return_val_if_fail(path != NULL && home != NULL, NULL);
+
+	EntryScope scope = is_inside(path, home) ? SCOPE_USER : SCOPE_GLOBAL;
+	EntryOrigin origin = strstr(path, "/flatpak/exports/share/") != NULL ? ORIGIN_FLATPAK : ORIGIN_NATIVE;
+	return data_root_new(path, scope, origin);
+}
+
 static bool contains_path(const GPtrArray *roots, const char *path)
 {
 	for (size_t i = 0; i < roots->len; i++) {
@@ -48,12 +59,11 @@ static bool contains_path(const GPtrArray *roots, const char *path)
 	return false;
 }
 
-/* Append the applications directory below `base`, which must be absolute.
- * Returns whether that directory is usable. */
+/* Append the applications directory below `base`. Returns whether that directory
+ * is usable. */
 static bool add_root(GPtrArray *roots, const char *base, const char *home, bool local)
 {
-	g_autofree char *canonical = g_canonicalize_filename(base, "/");
-	g_autofree char *path = g_build_filename(canonical, "applications", NULL);
+	g_autofree char *path = g_build_filename(base, "applications", NULL);
 
 	if (contains_path(roots, path))
 		return true;
@@ -66,63 +76,32 @@ static bool add_root(GPtrArray *roots, const char *base, const char *home, bool 
 		return false;
 	}
 
-	EntryScope scope = local || is_inside(path, home) ? SCOPE_USER : SCOPE_GLOBAL;
-	EntryOrigin origin = g_str_has_suffix(canonical, "/flatpak/exports/share")
-		? ORIGIN_FLATPAK
-		: ORIGIN_NATIVE;
-	g_ptr_array_add(roots, data_root_new(path, scope, origin));
+	DataRoot *root = data_root_new_for_path(path, home);
+	if (local)
+		root->scope = SCOPE_USER;
+	g_ptr_array_add(roots, root);
 	return true;
 }
 
-static void add_local_root(GPtrArray *roots, const char *home, const char *data_home)
+GPtrArray *data_dirs_resolve(const char *home, const char *data_home, const char *const *data_dirs,
+                             const char *invalid, GError **problem)
 {
-	if (data_home != NULL && *data_home != '\0') {
-		if (g_path_is_absolute(data_home)) {
-			add_root(roots, data_home, home, true);
-			return;
-		}
-		g_warning("Ignoring $XDG_DATA_HOME, \"%s\" is not an absolute path", data_home);
-	}
-
-	g_autofree char *fallback = g_build_filename(home, ".local", "share", NULL);
-	add_root(roots, fallback, home, true);
-}
-
-GPtrArray *data_dirs_resolve(const char *home, const char *data_home, const char *data_dirs,
-                             GError **problem)
-{
-	g_return_val_if_fail(home != NULL, NULL);
+	g_return_val_if_fail(home != NULL && data_home != NULL && data_dirs != NULL, NULL);
 
 	GPtrArray *roots = g_ptr_array_new_with_free_func((GDestroyNotify)data_root_free);
-	add_local_root(roots, home, data_home);
-
-	g_auto(GStrv) bases = g_strsplit(data_dirs != NULL ? data_dirs : "", ":", -1);
-	const char *relative = NULL;
-	bool any_listed = false;
 	bool any_usable = false;
 
-	for (char **p = bases; *p != NULL; p++) {
-		if (**p == '\0')
-			continue;
-		any_listed = true;
-		if (!g_path_is_absolute(*p)) {
-			if (relative == NULL)
-				relative = *p;
-			continue;
-		}
-		if (add_root(roots, *p, home, false))
+	add_root(roots, data_home, home, true);
+	for (; *data_dirs != NULL; data_dirs++) {
+		if (add_root(roots, *data_dirs, home, false))
 			any_usable = true;
 	}
 
-	if (!any_listed)
-		g_set_error_literal(problem, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
-		                    "$XDG_DATA_DIRS is empty, only local applications can be found");
-	else if (relative != NULL)
+	if (invalid != NULL)
 		g_set_error(problem, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
-		            "$XDG_DATA_DIRS is misconfigured, \"%s\" is not an absolute path", relative);
+		            _("$XDG_DATA_DIRS is misconfigured, \"%s\" is not an absolute path"), invalid);
 	else if (!any_usable)
 		g_set_error_literal(problem, G_IO_ERROR, G_IO_ERROR_NOT_FOUND,
-		                    "$XDG_DATA_DIRS is misconfigured, none of its directories "
-		                    "contains applications");
+		                    _("$XDG_DATA_DIRS is misconfigured, none of its directories contains applications"));
 	return roots;
 }

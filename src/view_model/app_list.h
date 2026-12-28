@@ -6,20 +6,21 @@
 
 #pragma once
 
+#include "model/app_menu.h"
 #include "view_model/app_item.h"
 
 typedef enum {
 	APP_LIST_LOADING,  /* discovery is running */
 	APP_LIST_READY,    /* there is something to show */
 	APP_LIST_NO_APPS,  /* no application was found at all */
-	APP_LIST_NO_MATCH, /* query and categories exclude everything */
+	APP_LIST_NO_MATCH, /* query and menus exclude everything */
 } AppListState;
 
 /*
  * The searchable list of applications.
  *
- * Emits "notify" for its read-only properties "state", "error",
- * "available-categories" and "selected-categories", and "launch-finished" with
+ * Emits "notify" for its read-only properties "state" and "error",
+ * "selection-changed" when other menus are selected, and "launch-finished" with
  * a gboolean success flag for each launch.
  */
 #define APP_TYPE_LIST (app_list_get_type())
@@ -27,31 +28,30 @@ G_DECLARE_FINAL_TYPE(AppList, app_list, APP, LIST, GObject)
 
 AppList *app_list_new(void);
 
-/* Find the installed applications in the background. */
+/* Find the installed applications and their menus in the background. */
 void app_list_load(AppList *self);
-/* Replace the content with an array of DesktopEntry, which is not kept. */
-void app_list_set_entries(AppList *self, const GPtrArray *entries);
+/* Replace the content with arrays of DesktopEntry and AppMenu, which are not
+ * kept. This selects all applications again. */
+void app_list_set_content(AppList *self, const GPtrArray *entries, const GPtrArray *menus);
 
 /* The AppItems that pass the filters, in display order. Owned by the list. */
 GListModel *app_list_get_items(AppList *self);
 AppListState app_list_get_state(AppList *self);
 /* The current problem in words, or NULL. */
 const char *app_list_get_error(AppList *self);
-/* Every main category that at least one application belongs to. */
-CategoryMask app_list_get_available_categories(AppList *self);
-/* The categories to filter by. Empty, the default, means all applications. */
-CategoryMask app_list_get_categories(AppList *self);
+/* The AppMenus to filter by, each followed by its submenus. Owned by the list. */
+GListModel *app_list_get_menus(AppList *self);
+/* NULL asks whether all applications are selected, as they are at the start. */
+bool app_list_is_selected(AppList *self, AppMenu *menu);
 
 void app_list_set_query(AppList *self, const char *query);
-/* An empty mask turns the category filter off. */
-void app_list_set_categories(AppList *self, CategoryMask categories);
 /*
- * React to the user picking a category: select only that one or, if `combine` is
- * set, add it to or remove it from the selection. An empty mask stands for "all
- * applications", which cannot be combined with anything, so that is ignored.
+ * React to the user picking a menu: select only that one or, if `combine` is
+ * set, add it to or remove it from the selection. NULL stands for all
+ * applications, which cannot be combined with anything, so that is ignored.
  */
-void app_list_pick_category(AppList *self, CategoryMask category, bool combine);
-/* Whether items need all selected categories (intersection) or any (union). */
+void app_list_pick_menu(AppList *self, AppMenu *menu, bool combine);
+/* Whether items have to be in all selected menus (intersection) or any (union). */
 void app_list_set_match_all(AppList *self, bool match_all);
 
 /* Launch an item. Ignored while another launch is in progress. Returns

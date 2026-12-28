@@ -1,0 +1,325 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR Joerg Walter
+# This file is distributed under the same license as the glnch package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: glnch\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 12:46+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/application.c:29
+msgid "Append log messages to FILE instead of stderr"
+msgstr ""
+
+#: src/application.c:30
+msgid "FILE"
+msgstr ""
+
+#: src/application.c:32
+msgid ""
+"Least severe level to log: error, critical, warning, message (default), "
+"info, debug"
+msgstr ""
+
+#: src/application.c:32
+msgid "LEVEL"
+msgstr ""
+
+#: src/application.c:34
+msgid "Columns of the grid, 1 to 32 (default: 4)"
+msgstr ""
+
+#: src/application.c:34 src/application.c:35
+msgid "N"
+msgstr ""
+
+#: src/application.c:35
+msgid "Visible rows of the grid, 1 to 32 (default: 4)"
+msgstr ""
+
+#: src/application.c:69
+#, c-format
+msgid "glnch: unknown log level \"%s\"\n"
+msgstr ""
+
+#: src/common/log.c:76
+#, c-format
+msgid "Cannot open log file \"%s\": %s"
+msgstr ""
+
+#: src/common/read_file.c:33
+msgid "Cannot open file"
+msgstr ""
+
+#: src/common/read_file.c:37
+msgid "Cannot inspect file"
+msgstr ""
+
+#: src/common/read_file.c:41
+msgid "Not a regular file"
+msgstr ""
+
+#: src/common/read_file.c:45
+msgid "File is too large"
+msgstr ""
+
+#: src/common/read_file.c:57
+msgid "Cannot read file"
+msgstr ""
+
+#: src/model/data_dirs.c:102
+#, c-format
+msgid "$XDG_DATA_DIRS is misconfigured, \"%s\" is not an absolute path"
+msgstr ""
+
+#: src/model/data_dirs.c:105
+msgid ""
+"$XDG_DATA_DIRS is misconfigured, none of its directories contains "
+"applications"
+msgstr ""
+
+#: src/model/launch.c:35
+msgid "$TERMINAL is invalid: "
+msgstr ""
+
+#: src/model/launch.c:73
+#, c-format
+msgid "The terminal \"%s\" from $TERMINAL cannot be started"
+msgstr ""
+
+#: src/model/launch.c:88
+#, c-format
+msgid "\"%s\" is no longer a valid application"
+msgstr ""
+
+#: src/model/virtual_menu.c:17
+msgctxt "menu"
+msgid "Multimedia"
+msgstr ""
+
+#: src/model/virtual_menu.c:18
+msgctxt "menu"
+msgid "Audio"
+msgstr ""
+
+#: src/model/virtual_menu.c:19
+msgctxt "menu"
+msgid "Video"
+msgstr ""
+
+#: src/model/virtual_menu.c:20
+msgctxt "menu"
+msgid "Development"
+msgstr ""
+
+#: src/model/virtual_menu.c:21
+msgctxt "menu"
+msgid "Education"
+msgstr ""
+
+#: src/model/virtual_menu.c:22
+msgctxt "menu"
+msgid "Games"
+msgstr ""
+
+#: src/model/virtual_menu.c:23
+msgctxt "menu"
+msgid "Graphics"
+msgstr ""
+
+#: src/model/virtual_menu.c:24
+msgctxt "menu"
+msgid "Health & Fitness"
+msgstr ""
+
+#: src/model/virtual_menu.c:25
+msgctxt "menu"
+msgid "Network"
+msgstr ""
+
+#: src/model/virtual_menu.c:26
+msgctxt "menu"
+msgid "Office"
+msgstr ""
+
+#: src/model/virtual_menu.c:27
+msgctxt "menu"
+msgid "Science"
+msgstr ""
+
+#: src/model/virtual_menu.c:28
+msgctxt "menu"
+msgid "Settings"
+msgstr ""
+
+#: src/model/virtual_menu.c:29
+msgctxt "menu"
+msgid "System"
+msgstr ""
+
+#: src/model/virtual_menu.c:30
+msgctxt "menu"
+msgid "Utilities"
+msgstr ""
+
+#: src/model/virtual_menu.c:35
+msgctxt "menu"
+msgid "Accessories"
+msgstr ""
+
+#: src/model/virtual_menu.c:36
+msgctxt "menu"
+msgid "Administration"
+msgstr ""
+
+#: src/model/virtual_menu.c:37
+msgctxt "menu"
+msgid "Applications"
+msgstr ""
+
+#: src/model/virtual_menu.c:38
+msgctxt "menu"
+msgid "Internet"
+msgstr ""
+
+#: src/model/virtual_menu.c:39
+msgctxt "menu"
+msgid "Lost & Found"
+msgstr ""
+
+#: src/model/virtual_menu.c:40
+msgctxt "menu"
+msgid "Other"
+msgstr ""
+
+#: src/model/virtual_menu.c:41
+msgctxt "menu"
+msgid "Preferences"
+msgstr ""
+
+#: src/model/virtual_menu.c:42
+msgctxt "menu"
+msgid "Programming"
+msgstr ""
+
+#: src/model/virtual_menu.c:43
+msgctxt "menu"
+msgid "Sound & Video"
+msgstr ""
+
+#: src/model/virtual_menu.c:44
+msgctxt "menu"
+msgid "System Tools"
+msgstr ""
+
+#: src/model/virtual_menu.c:45
+msgctxt "menu"
+msgid "Universal Access"
+msgstr ""
+
+#: src/view/app_tile.c:104
+msgid "User"
+msgstr ""
+
+#: src/view/app_tile.c:104
+msgid "Installed for the current user only"
+msgstr ""
+
+#: src/view/app_tile.c:106
+msgid "Global"
+msgstr ""
+
+#: src/view/app_tile.c:106
+msgid "Installed for all users"
+msgstr ""
+
+#: src/view/app_tile.c:108
+msgid "Flatpak"
+msgstr ""
+
+#: src/view/app_tile.c:108
+msgid "Installed through Flatpak"
+msgstr ""
+
+#: src/view/app_tile.c:110
+msgid "Native"
+msgstr ""
+
+#: src/view/app_tile.c:110
+msgid "Installed natively"
+msgstr ""
+
+#: src/view/menu_bar.c:122
+msgid "Any"
+msgstr ""
+
+#: src/view/menu_bar.c:123
+msgid "Every"
+msgstr ""
+
+#: src/view/menu_bar.c:127
+msgid "Show applications in any selected menu"
+msgstr ""
+
+#: src/view/menu_bar.c:128
+msgid "Show applications in every selected menu"
+msgstr ""
+
+#: src/view/menu_bar.c:178
+msgid "Shift+click to combine menus"
+msgstr ""
+
+#: src/view/menu_bar.c:189
+msgid "All"
+msgstr ""
+
+#: src/view_model/app_list.c:321
+#, c-format
+msgid "Cannot launch %s: %s"
+msgstr ""
+
+#: src/view/window.c:167
+#, c-format
+msgid "%s, installed for you through Flatpak"
+msgstr ""
+
+#: src/view/window.c:168
+#, c-format
+msgid "%s, installed for you natively"
+msgstr ""
+
+#: src/view/window.c:170
+#, c-format
+msgid "%s, installed for all users through Flatpak"
+msgstr ""
+
+#: src/view/window.c:171
+#, c-format
+msgid "%s, installed for all users natively"
+msgstr ""
+
+#: src/view/window.c:194
+msgid "Looking for applications…"
+msgstr ""
+
+#: src/view/window.c:197
+msgid "No applications found"
+msgstr ""
+
+#: src/view/window.c:200
+msgid "No matching applications"
+msgstr ""
+
+#: src/view/window.c:322
+msgid "Type to search"
+msgstr ""
