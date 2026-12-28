@@ -51,6 +51,8 @@ combined with others.
 If several categories are selected, "Any" shows the applications in at least one of
 them, "Every" only those in each of them.
 
+Applications start in the home directory, unless their desktop file names another one.
+
 | Option | Meaning |
 | --- | --- |
 | `--logfile=FILE` | append log messages to `FILE` instead of writing to stderr |

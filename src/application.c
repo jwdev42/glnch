@@ -7,6 +7,7 @@
 #include "application.h"
 
 #include "common/log.h"
+#include "model/launch.h"
 #include "view/window.h"
 
 #include <stdlib.h>
@@ -50,7 +51,13 @@ static gint handle_local_options(GApplication *application, GVariantDict *values
 
 static void launcher_application_startup(GApplication *application)
 {
+	g_autoptr(GError) error = NULL;
+
 	G_APPLICATION_CLASS(launcher_application_parent_class)->startup(application);
+
+	/* The options are handled by now, so a relative log file is already open. */
+	if (!launch_set_directory(g_get_home_dir(), &error))
+		g_warning("Applications will not start in the home directory: %s", error->message);
 
 	g_autoptr(GtkCssProvider) css = gtk_css_provider_new();
 	gtk_css_provider_load_from_resource(css, "/glnch/style.css");

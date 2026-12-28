@@ -79,6 +79,53 @@ static void runs_in_terminal(void **state)
 	assert_string_equal(arguments, "--title\n50% $HOME\n-e\nsh\n-c\na b\n");
 }
 
+/* Launch an application that records its working directory, and whether $PWD was
+ * in the environment it got (a shell would set the variable by itself). */
+static void check_directory(const char *directory, const char *keys, bool terminal, const char *expected)
+{
+	g_autofree char *app = g_build_filename(directory, "a.desktop", NULL);
+	g_autofree char *output = g_build_filename(directory, "output", NULL);
+	g_autofree char *script = g_strdup_printf(
+		"#!/bin/sh\n{ pwd; tr '\\0' '\\n' < /proc/$$/environ | grep '^PWD='; } > '%s.tmp'\n"
+		"mv '%s.tmp' '%s'\n", output, output, output);
+	g_autofree char *stub = g_build_filename(directory, "stub", NULL);
+	g_autofree char *text = g_strdup_printf(
+		"[Desktop Entry]\nType=Application\nName=A\nExec=%s\n%s", stub, keys);
+	g_autofree char *line = g_strconcat(expected, "\n", NULL);
+
+	write_file(directory, "stub", script);
+	assert_int_equal(g_chmod(stub, 0700), 0);
+	write_file(directory, "a.desktop", text);
+	g_setenv("TERMINAL", stub, TRUE);
+	g_setenv("PWD", "/stale", TRUE);
+
+	assert_true(launch(app, terminal, NULL));
+	g_autofree char *actual = wait_for_file(output);
+	assert_string_equal(actual, line);
+	assert_int_equal(g_remove(output), 0);
+}
+
+static void starts_in_directory(void **state)
+{
+	const char *directory = *state;
+	g_autofree char *home = g_build_filename(directory, "home", NULL);
+	g_autofree char *other = g_build_filename(directory, "other", NULL);
+	g_autofree char *missing = g_build_filename(directory, "missing", NULL);
+	g_autofree char *path_key = g_strdup_printf("Path=%s\n", other);
+	g_autoptr(GError) error = NULL;
+
+	assert_int_equal(g_mkdir(home, 0700), 0);
+	assert_int_equal(g_mkdir(other, 0700), 0);
+	assert_true(launch_set_directory(home, NULL));
+	assert_false(launch_set_directory(missing, &error));
+	assert_non_null(error);
+
+	check_directory(directory, "", false, home);
+	check_directory(directory, "Terminal=true\n", true, home);
+	check_directory(directory, path_key, false, other);
+	assert_true(launch_set_directory("/", NULL));
+}
+
 static void reports_failures(void **state)
 {
 	const char *directory = *state;
@@ -100,6 +147,7 @@ int main(void)
 	const struct CMUnitTest tests[] = {
 		cmocka_unit_test(quotes_terminal_command),
 		cmocka_unit_test_setup_teardown(runs_in_terminal, make_directory, remove_directory),
+		cmocka_unit_test_setup_teardown(starts_in_directory, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(reports_failures, make_directory, remove_directory),
 	};
 	return cmocka_run_group_tests(tests, NULL, NULL);

@@ -8,7 +8,22 @@
 
 #include "model/parse_desktop.h"
 
+#include <errno.h>
 #include <gio/gdesktopappinfo.h>
+#include <glib/gstdio.h>
+
+bool launch_set_directory(const char *path, GError **error)
+{
+	g_return_val_if_fail(path != NULL, false);
+
+	if (g_chdir(path) != 0) {
+		int saved_errno = errno;
+		g_set_error(error, G_IO_ERROR, g_io_error_from_errno(saved_errno),
+		            "Cannot change to directory \"%s\": %s", path, g_strerror(saved_errno));
+		return false;
+	}
+	return true;
+}
 
 char *launch_terminal_exec(const char *terminal, const char *exec, GError **error)
 {
@@ -98,8 +113,14 @@ void launch_entry_async(DesktopEntry *entry, GAppLaunchContext *context,
 		g_task_return_error(task, error);
 		return;
 	}
+
+	/* $PWD still names the directory that glnch was started from. */
+	g_autoptr(GAppLaunchContext) environment =
+		context != NULL ? g_object_ref(context) : g_app_launch_context_new();
+	g_app_launch_context_unsetenv(environment, "PWD");
+
 	g_info("Launching %s", desktop_entry_get_id(entry));
-	g_app_info_launch_uris_async(G_APP_INFO(info), NULL, context, cancellable, on_launched,
+	g_app_info_launch_uris_async(G_APP_INFO(info), NULL, environment, cancellable, on_launched,
 	                             g_steal_pointer(&task));
 }
 
