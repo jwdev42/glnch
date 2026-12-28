@@ -54,8 +54,8 @@ Example key binding for sway:
 "All" shows all applications and is selected at the start. It cannot be
 combined with others.
 
-If several menus are selected, "Any" shows the applications in at least one of
-them, "Every" only those in each of them.
+If several menus are selected, "∪" shows the applications in at least one of
+them, "∩" only those in each of them.
 
 Applications start in the home directory, unless their desktop file names another one.
 

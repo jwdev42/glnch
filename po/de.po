@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glnch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 13:37+0100\n"
+"POT-Creation-Date: 2026-12-28 13:46+0100\n"
 "PO-Revision-Date: 2026-12-28 12:40+0100\n"
 "Last-Translator: \n"
 "Language-Team: German\n"
@@ -266,27 +266,19 @@ msgstr "Nativ"
 msgid "Installed natively"
 msgstr "Nativ installiert"
 
-#: src/view/menu_bar.c:122
-msgid "Any"
-msgstr "Eines"
-
-#: src/view/menu_bar.c:123
-msgid "Every"
-msgstr "Alle"
-
-#: src/view/menu_bar.c:127
+#: src/view/menu_bar.c:125
 msgid "Show applications in any selected menu"
 msgstr "Anwendungen zeigen, die in mindestens einem der gewählten Menüs sind"
 
-#: src/view/menu_bar.c:128
+#: src/view/menu_bar.c:126
 msgid "Show applications in every selected menu"
 msgstr "Anwendungen zeigen, die in allen gewählten Menüs sind"
 
-#: src/view/menu_bar.c:178
+#: src/view/menu_bar.c:184
 msgid "Shift+click to combine menus"
 msgstr "Umschalt+Klick, um Menüs zu kombinieren"
 
-#: src/view/menu_bar.c:189
+#: src/view/menu_bar.c:195
 msgid "All"
 msgstr "Alles"
 

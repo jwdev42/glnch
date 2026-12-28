@@ -119,13 +119,19 @@ static void on_match_all_toggled(MenuBar *self, GtkToggleButton *button)
 static GtkWidget *create_mode_switch(MenuBar *self)
 {
 	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-	GtkWidget *any = gtk_toggle_button_new_with_label(_("Any"));
-	GtkWidget *every = gtk_toggle_button_new_with_label(_("Every"));
+	/* Union and intersection, the same in every language. */
+	GtkWidget *any = gtk_toggle_button_new_with_label("∪");
+	GtkWidget *every = gtk_toggle_button_new_with_label("∩");
+	const char *any_text = _("Show applications in any selected menu");
+	const char *every_text = _("Show applications in every selected menu");
 
 	gtk_widget_add_css_class(box, "linked");
 	gtk_box_set_homogeneous(GTK_BOX(box), TRUE);
-	gtk_widget_set_tooltip_text(any, _("Show applications in any selected menu"));
-	gtk_widget_set_tooltip_text(every, _("Show applications in every selected menu"));
+	gtk_widget_set_tooltip_text(any, any_text);
+	gtk_widget_set_tooltip_text(every, every_text);
+	/* Screen readers may not know how to read the symbols. */
+	gtk_accessible_update_property(GTK_ACCESSIBLE(any), GTK_ACCESSIBLE_PROPERTY_LABEL, any_text, -1);
+	gtk_accessible_update_property(GTK_ACCESSIBLE(every), GTK_ACCESSIBLE_PROPERTY_LABEL, every_text, -1);
 	gtk_toggle_button_set_group(GTK_TOGGLE_BUTTON(every), GTK_TOGGLE_BUTTON(any));
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(any), TRUE);
 	g_signal_connect_object(every, "toggled", G_CALLBACK(on_match_all_toggled), self, G_CONNECT_SWAPPED);

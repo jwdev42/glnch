@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glnch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 13:37+0100\n"
+"POT-Creation-Date: 2026-12-28 13:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -263,27 +263,19 @@ msgstr ""
 msgid "Installed natively"
 msgstr ""
 
-#: src/view/menu_bar.c:122
-msgid "Any"
-msgstr ""
-
-#: src/view/menu_bar.c:123
-msgid "Every"
-msgstr ""
-
-#: src/view/menu_bar.c:127
+#: src/view/menu_bar.c:125
 msgid "Show applications in any selected menu"
 msgstr ""
 
-#: src/view/menu_bar.c:128
+#: src/view/menu_bar.c:126
 msgid "Show applications in every selected menu"
 msgstr ""
 
-#: src/view/menu_bar.c:178
+#: src/view/menu_bar.c:184
 msgid "Shift+click to combine menus"
 msgstr ""
 
-#: src/view/menu_bar.c:189
+#: src/view/menu_bar.c:195
 msgid "All"
 msgstr ""
 
