@@ -1,0 +1,85 @@
+/*
+ * glnch - GTK based application launcher
+ * SPDX-FileCopyrightText: Copyright (c) 2026 Joerg Walter
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+window.launcher {
+	background: transparent;
+}
+
+.launcher .content {
+	padding: 16px;
+	border: 1px solid alpha(currentColor, 0.15);
+	border-radius: 18px;
+	background-color: alpha(@theme_bg_color, 0.97);
+}
+
+.launcher entry {
+	min-height: 42px;
+	border-radius: 12px;
+	font-size: 1.15em;
+}
+
+.launcher .error-bar {
+	padding: 10px 14px;
+	border-radius: 10px;
+	color: white;
+	background-color: #b3261e;
+}
+
+.launcher .status {
+	font-size: 1.2em;
+	opacity: 0.6;
+}
+
+.launcher .categories {
+	min-width: 140px;
+}
+
+.launcher gridview {
+	/* GTK ignores spacing when it chooses the number of columns, which makes
+	 * them too narrow. Use the padding of the cells instead. */
+	border-spacing: 0;
+	background: transparent;
+}
+
+/* GTK's default theme gives every box in a grid cell a margin and spacing. */
+.launcher gridview > child box {
+	margin: 0;
+	border-spacing: 0;
+}
+
+.launcher gridview > child {
+	padding: 3px;
+	border-radius: 14px;
+	background: transparent;
+	color: inherit;
+}
+
+.launcher .tile {
+	padding: 12px 8px;
+	border-radius: 12px;
+	transition: background-color 120ms ease-out;
+}
+
+.launcher gridview > child:hover .tile {
+	background-color: alpha(currentColor, 0.08);
+}
+
+.launcher gridview > child:selected .tile {
+	background-color: alpha(@theme_selected_bg_color, 0.3);
+	box-shadow: inset 0 0 0 1px @theme_selected_bg_color;
+}
+
+.launcher .badge {
+	padding: 1px 7px;
+	border-radius: 99px;
+	font-size: 0.72em;
+	background-color: alpha(currentColor, 0.1);
+}
+
+.launcher .badge.highlighted {
+	color: white;
+	background-color: #2a6fc9;
+}

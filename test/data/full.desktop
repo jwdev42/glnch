@@ -1,0 +1,16 @@
+# glnch - GTK based application launcher
+# SPDX-FileCopyrightText: Copyright (c) 2026 Joerg Walter
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[de]=Dateien prüfen
+GenericName=File Manager
+Comment=Browse files
+Icon=folder
+Exec=sh -c true %U
+Categories=GTK;Utility;System;
+Keywords=folder;manager;
+Terminal=true
+X-Flatpak=org.example.Files

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  glnch - GTK based application launcher
+  SPDX-FileCopyrightText: Copyright (c) 2026 Joerg Walter
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<gresources>
+  <gresource prefix="/glnch">
+    <file>style.css</file>
+  </gresource>
+</gresources>
