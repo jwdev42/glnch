@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glnch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 13:46+0100\n"
+"POT-Creation-Date: 2026-12-28 14:06+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,41 +17,41 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/application.c:30
+#: src/application.c:31
 msgid "Append log messages to FILE instead of stderr"
 msgstr ""
 
-#: src/application.c:31
+#: src/application.c:32
 msgid "FILE"
 msgstr ""
 
-#: src/application.c:33
+#: src/application.c:34
 msgid ""
 "Least severe level to log: error, critical, warning, message (default), "
 "info, debug"
 msgstr ""
 
-#: src/application.c:33
+#: src/application.c:34
 msgid "LEVEL"
 msgstr ""
 
-#: src/application.c:35
+#: src/application.c:36
 msgid "Columns of the grid, 1 to 32 (default: 4)"
 msgstr ""
 
-#: src/application.c:35 src/application.c:36
+#: src/application.c:36 src/application.c:37
 msgid "N"
 msgstr ""
 
-#: src/application.c:36
+#: src/application.c:37
 msgid "Visible rows of the grid, 1 to 32 (default: 4)"
 msgstr ""
 
-#: src/application.c:37
+#: src/application.c:38
 msgid "Ignore XDG menus, just scan desktop files"
 msgstr ""
 
-#: src/application.c:72
+#: src/application.c:73
 #, c-format
 msgid "glnch: unknown log level \"%s\"\n"
 msgstr ""
@@ -81,12 +81,12 @@ msgstr ""
 msgid "Cannot read file"
 msgstr ""
 
-#: src/model/data_dirs.c:102
+#: src/model/data_dirs.c:112
 #, c-format
 msgid "$XDG_DATA_DIRS is misconfigured, \"%s\" is not an absolute path"
 msgstr ""
 
-#: src/model/data_dirs.c:105
+#: src/model/data_dirs.c:115
 msgid ""
 "$XDG_DATA_DIRS is misconfigured, none of its directories contains "
 "applications"
@@ -279,7 +279,7 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-#: src/view_model/app_list.c:321
+#: src/view_model/app_list.c:324
 #, c-format
 msgid "Cannot launch %s: %s"
 msgstr ""

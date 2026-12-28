@@ -13,7 +13,8 @@
 void i18n_init(void);
 
 /* Translate a string from a desktop file with the catalogue of its application.
- * Returns `text` itself if there is no translation. */
+ * Returns `text` itself if there is no valid translation. Neither argument has to
+ * be trustworthy. */
 const char *i18n_translate_foreign(const char *domain, const char *text);
 
 /* Translate a common menu name, or return `name` itself. */

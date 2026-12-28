@@ -8,7 +8,7 @@
 
 #include "model/desktop_entry.h"
 
-/* A directory to search for desktop files. */
+/* A directory to search for desktop files. Only the functions below fill it in. */
 typedef struct {
 	char *path;
 	char *prefix; /* put in front of the desktop file IDs, or NULL */
@@ -23,6 +23,8 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(DataRoot, data_root_free)
 
 /* Guess scope and origin from the location. */
 DataRoot *data_root_new_for_path(const char *path, const char *home);
+/* The same for a directory of an old hierarchy. `prefix` may be NULL. */
+DataRoot *data_root_new_legacy(const char *path, const char *prefix, const char *home);
 
 /*
  * Work out the search directories, highest precedence first: the one below

@@ -17,6 +17,9 @@
  * places would otherwise multiply without end. */
 enum { MAX_FILES = 256 };
 
+/* The same for old hierarchies, as <LegacyDir> could name any directory. */
+enum { MAX_LEGACY_DIRS = 4096 };
+
 /* The files being merged into each other, used to detect cycles. */
 typedef struct OpenFile OpenFile;
 struct OpenFile {
@@ -27,6 +30,7 @@ struct OpenFile {
 typedef struct {
 	const MenuPaths *paths;
 	uint32_t n_files;
+	uint32_t n_legacy_dirs;
 } Loader;
 
 static void resolve_merges(Loader *loader, MenuNode *menu, const OpenFile *file, uint32_t depth);
@@ -127,13 +131,15 @@ static char *find_parent_file(const MenuPaths *paths, const char *path)
 	return NULL;
 }
 
-/* Describe a directory of a hierarchy from before the menu specification. */
-static MenuNode *convert_legacy(const char *path, const char *prefix, uint32_t depth)
+/* Describe a directory of a hierarchy from before the menu specification. The
+ * caller has to check the limit. */
+static MenuNode *convert_legacy(Loader *loader, const char *path, const char *prefix, uint32_t depth)
 {
 	g_autofree char *name = g_path_get_basename(path);
 	MenuNode *menu = menu_node_new(NODE_MENU, name, NULL);
 	g_autofree char *description = g_build_filename(path, ".directory", NULL);
 
+	loader->n_legacy_dirs++;
 	menu_node_append(menu, menu_node_new(NODE_LEGACY_APP_DIR, path, prefix));
 	menu_node_append(menu, menu_node_new(NODE_DIRECTORY_DIR, path, NULL));
 	if (g_file_test(description, G_FILE_TEST_EXISTS))
@@ -148,8 +154,11 @@ static MenuNode *convert_legacy(const char *path, const char *prefix, uint32_t d
 	     item = g_dir_read_name(dir)) {
 		g_autofree char *child = g_build_filename(path, item, NULL);
 		/* Not following links avoids loops. */
-		if (g_file_test(child, G_FILE_TEST_IS_DIR) && !g_file_test(child, G_FILE_TEST_IS_SYMLINK))
-			menu_node_append(menu, convert_legacy(child, prefix, depth + 1));
+		if (!g_file_test(child, G_FILE_TEST_IS_DIR) || g_file_test(child, G_FILE_TEST_IS_SYMLINK))
+			continue;
+		if (loader->n_legacy_dirs >= MAX_LEGACY_DIRS)
+			break;
+		menu_node_append(menu, convert_legacy(loader, child, prefix, depth + 1));
 	}
 	return menu;
 }
@@ -245,8 +254,10 @@ static void resolve_merges(Loader *loader, MenuNode *menu, const OpenFile *file,
 			g_autoptr(GPtrArray) paths = list_menu_files(taken->text);
 			for (size_t k = 0; k < paths->len; k++)
 				i = splice(menu, i, load_file(loader, g_ptr_array_index(paths, k), file, depth));
-		} else if (g_file_test(taken->text, G_FILE_TEST_IS_DIR)) {
-			i = splice(menu, i, convert_legacy(taken->text, taken->extra, depth));
+		} else if (loader->n_legacy_dirs < MAX_LEGACY_DIRS && g_file_test(taken->text, G_FILE_TEST_IS_DIR)) {
+			i = splice(menu, i, convert_legacy(loader, taken->text, taken->extra, depth));
+			if (loader->n_legacy_dirs >= MAX_LEGACY_DIRS)
+				g_warning("Not all of %s is shown, there are too many legacy directories", taken->text);
 		}
 	}
 }
@@ -443,10 +454,9 @@ static void limit_depth(MenuNode *menu, uint32_t depth)
 	}
 }
 
-void menu_merge_consolidate(MenuNode *root, const MenuPaths *paths)
+/* The steps after all files are loaded. */
+static void finish_tree(MenuNode *root, const MenuPaths *paths)
 {
-	g_return_if_fail(root != NULL && paths != NULL);
-
 	consolidate(root, paths);
 	if (resolve_moves(root))
 		consolidate(root, paths);
@@ -500,6 +510,6 @@ MenuNode *menu_merge_load(const MenuPaths *paths)
 		resolve_merges(&loader, root, &file, 0);
 		free(real_path);
 	}
-	menu_merge_consolidate(root, paths);
+	finish_tree(root, paths);
 	return root;
 }

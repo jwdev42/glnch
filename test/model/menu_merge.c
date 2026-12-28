@@ -159,6 +159,34 @@ static void survives_cycles(void **state)
 	assert_true(g_str_has_prefix(text, "A["));
 }
 
+static size_t count_menus(const MenuNode *node)
+{
+	size_t n = 0;
+
+	for (size_t i = 0; i < menu_node_count(node); i++) {
+		if (menu_node_child(node, i)->type == NODE_MENU)
+			n += 1 + count_menus(menu_node_child(node, i));
+	}
+	return n;
+}
+
+static void limits_legacy_directories(void **state)
+{
+	for (uint32_t i = 0; i < 5000; i++) {
+		g_autofree char *directory = g_strdup_printf("%s/etc/old/%u", (const char *)*state, i);
+		assert_int_equal(g_mkdir_with_parents(directory, 0700), 0);
+	}
+	write_menu(*state, "etc/applications.menu", "<LegacyDir>old</LegacyDir>" MENU("A", ""));
+
+	g_autofree char *etc = g_build_filename(*state, "etc", NULL);
+	const char *menu_dirs[] = { etc, NULL };
+	const char *none[] = { NULL };
+	const MenuPaths paths = { .menu_dirs = menu_dirs, .app_dirs = none, .directory_dirs = none };
+	g_autoptr(MenuNode) root = menu_merge_load(&paths);
+	/* The content of "old" itself goes into the root, and "A" is no legacy menu. */
+	assert_int_equal(count_menus(root), 4096 - 1 + 1);
+}
+
 static void joins_duplicates(void **state)
 {
 	write_menu(*state, "etc/applications.menu",
@@ -214,6 +242,7 @@ int main(void)
 		cmocka_unit_test_setup_teardown(merges_files, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(merges_the_parent_file, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(survives_cycles, make_directory, remove_directory),
+		cmocka_unit_test_setup_teardown(limits_legacy_directories, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(joins_duplicates, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(moves_menus, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(deletes_menus, make_directory, remove_directory),

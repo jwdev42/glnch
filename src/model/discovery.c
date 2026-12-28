@@ -16,6 +16,10 @@
 
 enum { MAX_DEPTH = 16, MAX_THREADS = 8 };
 
+/* For each root. Far more than any real one has, but links could lead anywhere,
+ * and there can be endless ways through links to each other. */
+enum { MAX_DIRECTORIES = 4096, MAX_FILES = 65536 };
+
 static const char suffix[] = ".desktop";
 
 /* A file to parse. Each one is touched by a single pool thread, which fills in
@@ -42,6 +46,9 @@ typedef struct {
 	const DataRoot *root;
 	size_t root_index;
 	GPtrArray *candidates;
+	uint32_t n_directories;
+	uint32_t n_files;
+	bool is_cut_short; /* one of the limits was reached */
 } Walk;
 
 static void candidate_free(Candidate *candidate)
@@ -62,10 +69,15 @@ static bool is_loop(const Ancestor *ancestor, const struct stat *st)
 }
 
 /* `prefix` is the part of the desktop file ID contributed by parent directories. */
-static void walk_directory(const Walk *walk, const char *path, const char *prefix,
+static void walk_directory(Walk *walk, const char *path, const char *prefix,
                            const Ancestor *parent)
 {
 	struct stat st;
+
+	if (walk->n_directories >= MAX_DIRECTORIES) {
+		walk->is_cut_short = true;
+		return;
+	}
 	int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NONBLOCK);
 	if (fd < 0) {
 		/* Links are followed without knowing whether they lead to a directory. */
@@ -90,6 +102,7 @@ static void walk_directory(const Walk *walk, const char *path, const char *prefi
 		g_info("Not descending into %s: loop or too deep", path);
 		goto cleanup;
 	}
+	walk->n_directories++;
 
 	for (;;) {
 		errno = 0;
@@ -104,6 +117,11 @@ static void walk_directory(const Walk *walk, const char *path, const char *prefi
 			continue;
 
 		if (item->d_type != DT_DIR && g_str_has_suffix(name, suffix)) {
+			if (walk->n_files >= MAX_FILES) {
+				walk->is_cut_short = true;
+				break;
+			}
+			walk->n_files++;
 			Candidate *candidate = g_new0(Candidate, 1);
 			candidate->root = walk->root;
 			candidate->root_index = walk->root_index;
@@ -182,8 +200,10 @@ GPtrArray *discovery_scan(const GPtrArray *roots)
 
 	for (size_t i = 0; i < roots->len; i++) {
 		const DataRoot *root = g_ptr_array_index(roots, i);
-		const Walk walk = { .root = root, .root_index = i, .candidates = candidates };
+		Walk walk = { .root = root, .root_index = i, .candidates = candidates };
 		walk_directory(&walk, root->path, root->prefix != NULL ? root->prefix : "", NULL);
+		if (walk.is_cut_short)
+			g_warning("Searched only a part of %s, it has too many directories or files", root->path);
 		g_ptr_array_add(tables, g_hash_table_new_full(g_str_hash, g_str_equal, g_free, entry_free));
 	}
 	parse_all(candidates);

@@ -42,8 +42,7 @@ const char *desktop_entry_get_generic_name(DesktopEntry *self);
 const char *desktop_entry_get_comment(DesktopEntry *self);
 const char *desktop_entry_get_icon(DesktopEntry *self);
 const char *const *desktop_entry_get_keywords(DesktopEntry *self); /* never NULL */
-/* All categories in the file, registered or not; never NULL. */
-const char *const *desktop_entry_get_categories(DesktopEntry *self);
+/* `category` need not be a registered one. */
 bool desktop_entry_has_category(DesktopEntry *self, const char *category);
 EntryScope desktop_entry_get_scope(DesktopEntry *self);
 EntryOrigin desktop_entry_get_origin(DesktopEntry *self);

@@ -11,7 +11,8 @@
 #include <libxml/parser.h>
 #include <string.h>
 
-enum { MAX_FILE_SIZE = 4 * 1024 * 1024 };
+/* Real files stay far below this. */
+enum { MAX_FILE_SIZE = 1024 * 1024 };
 
 /* What the content of an element means. */
 typedef enum {

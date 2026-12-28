@@ -8,6 +8,7 @@
 
 #include <glib.h>
 #include <glib/gi18n.h>
+#include <string.h>
 
 void i18n_init(void)
 {
@@ -22,11 +23,13 @@ const char *i18n_translate_foreign(const char *domain, const char *text)
 {
 	g_return_val_if_fail(domain != NULL && text != NULL, text);
 
-	if (*domain == '\0' || *text == '\0')
+	/* gettext would follow a path to any file on the disk, and trust that file. */
+	if (*domain == '\0' || strchr(domain, '/') != NULL || *text == '\0')
 		return text;
 	bind_textdomain_codeset(domain, "UTF-8");
 	/* Not g_dgettext(), which gives up if glnch itself is not translated. */
-	return dgettext(domain, text);
+	const char *translation = dgettext(domain, text);
+	return g_utf8_validate(translation, -1, NULL) ? translation : text;
 }
 
 const char *i18n_translate_menu(const char *name)

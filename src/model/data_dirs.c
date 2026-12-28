@@ -49,6 +49,16 @@ DataRoot *data_root_new_for_path(const char *path, const char *home)
 	return data_root_new(path, scope, origin);
 }
 
+DataRoot *data_root_new_legacy(const char *path, const char *prefix, const char *home)
+{
+	g_return_val_if_fail(path != NULL && home != NULL, NULL);
+
+	DataRoot *root = data_root_new_for_path(path, home);
+	root->legacy = true;
+	root->prefix = g_strdup(prefix);
+	return root;
+}
+
 static bool contains_path(const GPtrArray *roots, const char *path)
 {
 	for (size_t i = 0; i < roots->len; i++) {

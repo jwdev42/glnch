@@ -75,9 +75,9 @@ static size_t register_root(Builder *builder, const MenuNode *node)
 			found = g_ptr_array_index(builder->roots, i);
 	}
 	if (found == NULL) {
-		DataRoot *root = data_root_new_for_path(node->text, builder->home);
-		root->legacy = node->type == NODE_LEGACY_APP_DIR;
-		root->prefix = g_strdup(node->extra);
+		DataRoot *root = node->type == NODE_LEGACY_APP_DIR
+			? data_root_new_legacy(node->text, node->extra, builder->home)
+			: data_root_new_for_path(node->text, builder->home);
 		g_ptr_array_add(builder->own_roots, root);
 		found = root;
 	}

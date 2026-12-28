@@ -22,6 +22,7 @@ struct _LauncherApplication {
 	uint32_t grid_columns;
 	uint32_t grid_rows;
 	bool simple; /* whether to ignore XDG menus */
+	bool is_held; /* until the applications are loaded */
 };
 
 G_DEFINE_FINAL_TYPE(LauncherApplication, launcher_application, GTK_TYPE_APPLICATION)
@@ -98,6 +99,22 @@ static void launcher_application_startup(GApplication *application)
 	                                           GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 }
 
+/* The user may close the window at once. Libraries clean up after themselves when
+ * the process exits, which must not happen while the loading thread uses them. */
+static void on_state_changed(LauncherApplication *self, GParamSpec *property, AppList *apps)
+{
+	(void)property;
+
+	bool loading = app_list_get_state(apps) == APP_LIST_LOADING;
+	if (loading == self->is_held)
+		return;
+	self->is_held = loading;
+	if (loading)
+		g_application_hold(G_APPLICATION(self));
+	else
+		g_application_release(G_APPLICATION(self));
+}
+
 static void launcher_application_activate(GApplication *application)
 {
 	LauncherApplication *self = LAUNCHER_APPLICATION(application);
@@ -115,6 +132,9 @@ static void launcher_application_activate(GApplication *application)
 	                                          self->grid_rows);
 	gtk_window_present(GTK_WINDOW(launcher));
 	app_list_load(apps, self->simple);
+
+	g_signal_connect_object(apps, "notify::state", G_CALLBACK(on_state_changed), self, G_CONNECT_SWAPPED);
+	on_state_changed(self, NULL, apps);
 }
 
 static void launcher_application_class_init(LauncherApplicationClass *klass)

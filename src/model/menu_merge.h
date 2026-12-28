@@ -24,6 +24,3 @@ typedef struct {
  * "unallocated" flags. Never fails; problems with single files are logged.
  */
 MenuNode *menu_merge_load(const MenuPaths *paths);
-
-/* The steps after all files are loaded. Exposed for tests. */
-void menu_merge_consolidate(MenuNode *root, const MenuPaths *paths);

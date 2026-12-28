@@ -110,11 +110,6 @@ const char *const *desktop_entry_get_keywords(DesktopEntry *self)
 	return (const char *const *)self->keywords;
 }
 
-const char *const *desktop_entry_get_categories(DesktopEntry *self)
-{
-	return (const char *const *)self->categories;
-}
-
 bool desktop_entry_has_category(DesktopEntry *self, const char *category)
 {
 	return g_strv_contains((const char *const *)self->categories, category);

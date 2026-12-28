@@ -158,7 +158,10 @@ static void update_state(AppList *self)
 
 static void set_error(AppList *self, const char *message)
 {
-	if (g_set_str(&self->error, message))
+	/* Messages may contain file names, which can be anything. */
+	g_autofree char *text = g_utf8_make_valid(message, -1);
+
+	if (g_set_str(&self->error, text))
 		g_object_notify_by_pspec(G_OBJECT(self), properties[PROP_ERROR]);
 }
 

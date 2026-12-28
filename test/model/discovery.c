@@ -104,14 +104,32 @@ static void handles_many_files(void **state)
 	assert_int_equal(g_strv_length(lines), 1000);
 }
 
+/* None of these links is a loop by itself, but there are billions of ways
+ * through them. */
+static void limits_the_number_of_directories(void **state)
+{
+	enum { N = 14 };
+
+	write_app(*state, "1/a.desktop", "A");
+	write_app(*state, "2/b.desktop", "B");
+	for (uint32_t i = 0; i < N; i++) {
+		g_autofree char *directory = g_strdup_printf("%s/1/%u", (const char *)*state, i);
+		assert_int_equal(g_mkdir(directory, 0700), 0);
+		for (uint32_t k = 0; k < N; k++) {
+			g_autofree char *link = g_strdup_printf("%s/to-%u", directory, k);
+			g_autofree char *target = g_strdup_printf("../%u", k);
+			assert_int_equal(symlink(target, link), 0);
+		}
+	}
+	g_autofree char *found = scan(*state);
+	assert_string_equal(found, "1:a.desktop=A 2:b.desktop=B");
+}
+
 static void treats_legacy_directories_differently(void **state)
 {
 	g_autoptr(GPtrArray) roots = g_ptr_array_new_with_free_func((GDestroyNotify)data_root_free);
-	DataRoot *root = data_root_new(*state, SCOPE_GLOBAL, ORIGIN_NATIVE);
 
-	root->legacy = true;
-	root->prefix = g_strdup("old-");
-	g_ptr_array_add(roots, root);
+	g_ptr_array_add(roots, data_root_new_legacy(*state, "old-", "/home/me"));
 	write_app(*state, "a.desktop", "A");
 	write_app(*state, "sub/b.desktop", "B");
 	g_autoptr(GPtrArray) tables = discovery_scan(roots);
@@ -128,6 +146,7 @@ int main(void)
 		cmocka_unit_test_setup_teardown(ids_include_subdirectories, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(follows_links_without_looping, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(handles_many_files, make_directory, remove_directory),
+		cmocka_unit_test_setup_teardown(limits_the_number_of_directories, make_directory, remove_directory),
 		cmocka_unit_test_setup_teardown(treats_legacy_directories_differently, make_directory,
 		                                remove_directory),
 	};

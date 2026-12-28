@@ -230,6 +230,25 @@ static void reports_failed_launch(void **state)
 		g_main_context_iteration(NULL, TRUE);
 }
 
+static void shows_errors_as_valid_text(void **state)
+{
+	AppList *apps = ((const Fixture *)*state)->apps;
+	g_autoptr(GPtrArray) entries = g_ptr_array_new_with_free_func(g_object_unref);
+	g_autoptr(GPtrArray) menus = g_ptr_array_new();
+	int32_t outcome = -1;
+
+	g_ptr_array_add(entries, desktop_entry_new(&(DesktopEntryInfo){
+		.id = "a", .path = "/nonexistent/\xff.desktop", .name = "A",
+	}));
+	app_list_set_content(apps, entries, menus);
+	g_autoptr(AppItem) item = g_list_model_get_item(app_list_get_items(apps), 0);
+	g_signal_connect(apps, "launch-finished", G_CALLBACK(on_finished), &outcome);
+	assert_true(app_list_launch(apps, item, NULL));
+	while (outcome < 0)
+		g_main_context_iteration(NULL, TRUE);
+	assert_true(g_utf8_validate(app_list_get_error(apps), -1, NULL));
+}
+
 int main(void)
 {
 	const struct CMUnitTest tests[] = {
@@ -240,6 +259,7 @@ int main(void)
 		cmocka_unit_test_setup_teardown(combines_search_and_menu, set_up, tear_down),
 		cmocka_unit_test(reports_states),
 		cmocka_unit_test_setup_teardown(reports_failed_launch, set_up, tear_down),
+		cmocka_unit_test_setup_teardown(shows_errors_as_valid_text, set_up, tear_down),
 	};
 	return cmocka_run_group_tests(tests, NULL, NULL);
 }
