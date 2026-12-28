@@ -8,7 +8,7 @@
 
 - Designed for Wayland Compositors.
 - Fancy grid view that contains all apps.
-- Filter them by category, an intersection of categories, a union of categories.
+- Filter them by menu, an intersection of menus, a union of menus. A menu includes its submenus.
 - A fuzzy search prompt will help you find applications.
 - See if an app is user-only or global.
 - See if an app comes from flatpak or is installed natively.
@@ -17,8 +17,18 @@
 
 ### Global discovery
 
-Use the directories from env var `$XDG_DATA_DIRS`, precedence left to right. Show an error if the var is empty or misconfigured.
+Use the directories from env var `$XDG_DATA_DIRS`, precedence left to right. If the var is unset or empty, use `/usr/local/share:/usr/share` as the XDG Base Directory Specification demands. Show an error if it contains relative paths, or if none of its directories contains applications.
 
 ### Local discovery
 
 Try `$XDG_DATA_HOME/applications/`, fallback to `~/.local/share/applications/` if `$XDG_DATA_HOME` is not set.
+
+## Menus
+
+- The sidebar shows the XDG menus as an indented tree.
+- With a main menu file, applications that it does not place in any menu are hidden, also under "All" and in the search.
+- Without one, there is a *virtual* menu with one submenu per main category, and "All" shows every application.
+
+## Languages
+
+English (the language of the source code) and German.
